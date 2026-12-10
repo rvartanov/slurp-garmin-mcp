@@ -2,7 +2,7 @@ name: Upstream watch
 
 # Weekly check for new commits in Taxuspt/garmin_mcp. A clean merge whose
 # tests pass is offered as a pull request (scripts/merge_upstream.sh) that
-# waits for the owner's review; nothing is merged automatically. Anything else
+# waits for the maintainer's review; nothing is merged automatically. Anything else
 # is reported in one issue labelled upstream-sync (scripts/check_upstream.sh),
 # which closes itself once upstream is merged.
 #
