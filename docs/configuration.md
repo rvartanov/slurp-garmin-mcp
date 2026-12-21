@@ -50,6 +50,8 @@ Details and advice are in [security.md](security.md).
 
 Both can be set together; a request must then pass both. `/healthz` and
 `/readyz` never need either. Generate a value with `openssl rand -hex 32`.
+After 10 wrong attempts in 10 minutes from one address, further wrong attempts
+get `429` ([security.md](security.md#failed-sign-ins)).
 
 ## Host and Origin checks
 

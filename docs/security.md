@@ -16,6 +16,18 @@ The token directory is created with owner-only permissions. Keep it out of
 synced and shared folders and out of backups that others can read. Never
 commit tokens, the environment file or secret files to a repository.
 
+## Exposure tier
+
+- **Default: offline.** Over stdio, or over HTTP on loopback, nothing outside
+  the machine can reach the server.
+- **Public** as soon as a reverse proxy or tunnel puts it on the internet, for
+  example for a claude.ai connector. Then all of this page applies: TLS in
+  front, `GARMIN_MCP_REQUIRE_AUTH=true`, and the bearer token rather than the
+  URL secret whenever the client can send a header.
+
+Only the MCP endpoint, `/healthz` and `/readyz` need to be reachable; there is
+no admin interface.
+
 ## Never serve HTTP beyond loopback without authentication
 
 Over stdio nothing listens on the network; no extra protection is needed.
@@ -51,6 +63,42 @@ so:
 
 Both are compared in constant time, and both can be combined. Neither applies
 to `/healthz` and `/readyz`, which only report "up" and "logged in".
+
+## Failed sign-ins
+
+A wrong bearer token or URL secret is counted per client address (an IPv6 /64
+counts as one client). After 10 failures in 10 minutes, further wrong attempts
+get `429` with `Retry-After` until the window ends. Requests without a token,
+and paths too short to be a secret, are not counted: normal clients make those.
+
+The right secret keeps working, also from a throttled address, because
+clients of a hosted service such as claude.ai share addresses and a stranger
+could otherwise lock you out. The length of the secret is what keeps a guesser
+out, so use a long random value for the bearer token too.
+
+Each failure is one line on stderr (the journal, for the systemd unit), with
+the address and never the value that was tried:
+
+```
+HTTP auth failed from 203.0.113.7: wrong bearer token
+HTTP auth throttled for 203.0.113.7: too many failures
+```
+
+To block such clients at the firewall, a fail2ban filter for the systemd unit:
+
+```ini
+[Definition]
+failregex = ^.*HTTP auth failed from <ADDR>: wrong (?:bearer token|URL secret)$
+journalmatch = _SYSTEMD_UNIT=slurp-garmin-mcp.service
+```
+
+Do not ban the address ranges of the hosted services you connect from.
+
+The address is the real client only when the server trusts its proxy. uvicorn
+reads `X-Forwarded-For` from loopback by default; in a container the proxy
+connects from another address, so set `FORWARDED_ALLOW_IPS` to that address
+before you act on these lines. Without it all clients share the proxy's
+address, and a ban would hit the proxy.
 
 ## Rotating a secret
 

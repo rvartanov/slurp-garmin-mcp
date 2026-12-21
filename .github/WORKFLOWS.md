@@ -43,14 +43,20 @@ This repository uses GitHub Actions for continuous integration and security chec
 - Manual trigger via workflow_dispatch
 
 **What it does:**
+- Scans the full Git history for secrets (gitleaks, findings redacted)
 - Checks dependency vulnerabilities
 - Verifies lock file (`uv.lock`) is in sync with `pyproject.toml`
 - Validates Python syntax across all source files
 - Checks package import structure
 
 **Jobs:**
-1. `dependency-check` - Security and dependency validation
-2. `code-quality` - Code syntax and import checks
+1. `secret-scan` - Secret scan over the full history
+2. `dependency-check` - Security and dependency validation
+3. `code-quality` - Code syntax and import checks
+
+Actions are pinned to a full commit SHA with the version in a comment;
+Dependabot (`dependabot.yml`) proposes updates for them and for `uv.lock`
+every week.
 
 ## Running Tests Locally
 

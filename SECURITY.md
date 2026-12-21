@@ -30,4 +30,5 @@ Out of scope: Garmin Connect itself, and problems in
 the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk);
 report those to their projects.
 
-How to run the server safely is described in [docs/security.md](docs/security.md).
+Exposure tier: offline by default (stdio or loopback), public once you put a
+proxy or tunnel in front of the HTTP endpoint. How to run the server safely is described in [docs/security.md](docs/security.md).
