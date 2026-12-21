@@ -23,6 +23,9 @@ import ipaddress
 import logging
 import os
 import re
+import sys
+import time
+from collections import OrderedDict
 
 from starlette.responses import JSONResponse
 
@@ -173,12 +176,103 @@ def is_loopback(host: str) -> bool:
         return False
 
 
+def _stderr_logger() -> logging.Logger:
+    """One plain line per event on stderr, so a tool like fail2ban can read it.
+
+    Not the root logger: FastMCP may format that with rich, which wraps lines.
+    """
+    logger = logging.getLogger("garmin_mcp.http_auth")
+    if not logger.handlers:
+        handler = logging.StreamHandler(sys.stderr)
+        handler.setFormatter(logging.Formatter("%(message)s"))
+        logger.addHandler(handler)
+        logger.setLevel(logging.WARNING)
+        logger.propagate = False
+    return logger
+
+
+class FailedAuthLimiter:
+    """Counts wrong credentials per client and says when to answer 429.
+
+    Only a wrong credential counts, never a missing one: MCP clients start
+    without a header and probe paths such as ``/.well-known/...``. The right
+    credential always gets through, also while its address is throttled:
+    clients of a hosted service share addresses, so refusing them would let a
+    stranger lock the user out. What keeps a guesser out is the length of the
+    secret; the limiter makes guessing visible and cheap to refuse.
+    """
+
+    MAX_FAILURES = 10
+    WINDOW_SECONDS = 600
+    # Bounds the memory a scan from many addresses can take.
+    MAX_CLIENTS = 4096
+
+    def __init__(self, clock=time.monotonic):
+        self._clock = clock
+        # client -> (start of its window, failures in it), oldest window first
+        self._failures: OrderedDict[str, tuple[float, int]] = OrderedDict()
+        self._logger = _stderr_logger()
+
+    @staticmethod
+    def _address(scope) -> str:
+        """The client address, or "unknown". Never returns unparsed text.
+
+        uvicorn fills it from X-Forwarded-For only for trusted proxies
+        (FORWARDED_ALLOW_IPS, loopback by default).
+        """
+        host = (scope.get("client") or ("",))[0]
+        try:
+            address = ipaddress.ip_address(host.partition("%")[0])
+        except ValueError:
+            return "unknown"
+        mapped = getattr(address, "ipv4_mapped", None)
+        return str(mapped or address)
+
+    @staticmethod
+    def _bucket(address: str) -> str:
+        """IPv6 clients own at least a /64, so count that as one client."""
+        if ":" not in address:
+            return address
+        return str(ipaddress.ip_network(f"{address}/64", strict=False))
+
+    def record_failure(self, scope, kind: str) -> int | None:
+        """Count one wrong credential; seconds to wait when over the limit."""
+        now = self._clock()
+        address = self._address(scope)
+        client = self._bucket(address)
+        started, count = self._failures.get(client, (now, 0))
+        if now - started >= self.WINDOW_SECONDS:
+            started, count = now, 0
+        if count == 0:
+            self._failures.pop(client, None)
+            while len(self._failures) >= self.MAX_CLIENTS:
+                self._failures.popitem(last=False)
+        count += 1
+        self._failures[client] = (started, count)
+        # At most MAX_FAILURES + 1 lines per client and window.
+        if count <= self.MAX_FAILURES:
+            self._logger.warning("HTTP auth failed from %s: wrong %s", address, kind)
+            return None
+        if count == self.MAX_FAILURES + 1:
+            self._logger.warning("HTTP auth throttled for %s: too many failures", address)
+        return max(1, int(started + self.WINDOW_SECONDS - now))
+
+
+def _too_many_failures(retry_after: int) -> JSONResponse:
+    return JSONResponse(
+        {"error": "too_many_requests"},
+        status_code=429,
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
 class BearerTokenGate:
     """ASGI wrapper that rejects HTTP requests without the shared bearer token."""
 
-    def __init__(self, app, token: str):
+    def __init__(self, app, token: str, limiter: FailedAuthLimiter | None = None):
         self._app = app
         self._token = token.encode("utf-8")
+        self._limiter = limiter or FailedAuthLimiter()
 
     def authorized(self, scope) -> bool:
         for name, value in scope.get("headers") or ():
@@ -196,6 +290,11 @@ class BearerTokenGate:
             and scope.get("path") not in UNAUTHENTICATED_PATHS
             and not self.authorized(scope)
         ):
+            if any(name.lower() == b"authorization" for name, _ in scope.get("headers") or ()):
+                retry_after = self._limiter.record_failure(scope, "bearer token")
+                if retry_after is not None:
+                    await _too_many_failures(retry_after)(scope, receive, send)
+                    return
             response = JSONResponse(
                 {
                     "error": "unauthorized",
@@ -219,10 +318,23 @@ class UrlSecretGate:
     secret path. The probes answer with and without the prefix.
     """
 
-    def __init__(self, app, secret: str):
+    def __init__(self, app, secret: str, limiter: FailedAuthLimiter | None = None):
         self._app = app
         self._secret = secret.encode("utf-8")
         self._prefix = "/" + secret
+        self._limiter = limiter or FailedAuthLimiter()
+
+    def _is_guess(self, path: str) -> bool:
+        """Whether a rejected path tried a wrong secret.
+
+        A first segment too short to be a secret is a stray request (``/mcp``,
+        ``/favicon.ico``, ``/.well-known/...``), and the right secret without a
+        path behind it is a mistyped URL.
+        """
+        segment = path[1:].partition("/")[0]
+        return len(segment) >= URL_SECRET_MIN_LENGTH and not hmac.compare_digest(
+            segment.encode("utf-8"), self._secret
+        )
 
     def _inner_path(self, path: str) -> str | None:
         """The path behind the secret prefix, or None when it does not match."""
@@ -244,6 +356,10 @@ class UrlSecretGate:
         if inner_path is None:
             if scope["type"] == "http":
                 response = JSONResponse({"error": "not_found"}, status_code=404)
+                if self._is_guess(path):
+                    retry_after = self._limiter.record_failure(scope, "URL secret")
+                    if retry_after is not None:
+                        response = _too_many_failures(retry_after)
                 await response(scope, receive, send)
             return
         forwarded = dict(scope)

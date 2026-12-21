@@ -141,6 +141,14 @@ Taken from open upstream pull requests (authorship kept, `cherry picked from` in
 
 ### Security
 
+- Wrong bearer tokens and URL secrets are counted per client address: after
+  10 in 10 minutes further wrong attempts get `429`. Each failure is one line
+  on stderr that fail2ban can read, without the value that was tried. The
+  right secret keeps working from a throttled address
+  ([docs/security.md](docs/security.md#failed-sign-ins)).
+- CI scans the full Git history for secrets, all actions are pinned by commit
+  SHA, checkouts leave no credentials behind, and Dependabot proposes weekly
+  updates.
 - The upstream watch no longer merges anything: a clean, green upstream
   merge is opened as a pull request that waits for review. Upstream code
   runs in a job with a read-only token; a separate job pushes the branch and
