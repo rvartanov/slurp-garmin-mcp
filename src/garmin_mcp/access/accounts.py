@@ -86,11 +86,11 @@ class People:
 
     def signed_in(self, person_id: str, session: str) -> None:
         """Save a new Garmin session; the next call uses it."""
-        self._forget(person_id)
         with self._saving:
+            self._forget(person_id)
             self._store.save_session(person_id, session)
-        # Also a client made in between, from the old session.
-        self._forget(person_id)
+            # Also a client made in between, from the old session.
+            self._forget(person_id)
 
     def _forget(self, person_id: str) -> None:
         with self._lock:
