@@ -77,9 +77,8 @@ src/garmin_mcp/
 └── <area>.py              # The tools, one module per area
 ```
 
-[docs/tools.md](docs/tools.md) lists every tool module with its tools. Modules
-whose name ends in `_extra`, `calendar_events.py` and `race_events.py` are this
-fork's own.
+[docs/tools.md](docs/tools.md) lists every tool module with its tools. The
+`_extra` modules and `race_events.py` are this fork's own.
 
 ```
 tests/
