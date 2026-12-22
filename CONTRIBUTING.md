@@ -53,17 +53,18 @@ with a fixture, and a test for the error path.
 
    CI fails when either is out of date.
 
-[CLAUDE.md](CLAUDE.md) describes the module layout and conventions in more
+[AGENTS.md](AGENTS.md) describes the module layout and conventions in more
 detail.
 
 ## Pull requests
 
 - One subject per pull request, small enough to review.
 - Describe what changed and why, and how you tested it.
-- Update `docs/` and add a line to `CHANGELOG.md` under "Unreleased" when
-  behaviour changes.
+- Update `docs/` in the same pull request, and add a line to `CHANGELOG.md`
+  under "Unreleased" when behaviour changes.
 - No secrets, tokens or personal data, also not in fixtures: replace names,
-  ids, coordinates and device serial numbers with made-up values.
+  ids, coordinates and device serial numbers with made-up values. Examples use
+  neutral names, not those of real people or machines.
 
 ## Upstream
 

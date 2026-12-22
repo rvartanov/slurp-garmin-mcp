@@ -37,7 +37,7 @@ service's settings:
 
 ```bash
 # Somebody with their own Garmin account
-garmin-mcp-access invite --label "Anna"
+garmin-mcp-access invite --label "Friend"
 
 # One more app for the account the server is already logged in to
 garmin-mcp-access invite --label "My ChatGPT" --person server
