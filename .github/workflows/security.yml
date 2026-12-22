@@ -93,6 +93,9 @@ jobs:
         uv run python -m py_compile src/garmin_mcp/*.py
         echo "✅ All Python files have valid syntax"
 
+    - name: Brand artwork is complete and used
+      run: python3 tools/check_brand.py --pages src/garmin_mcp/access/pages.py
+
     - name: Check import structure
       run: |
         uv run python -c "

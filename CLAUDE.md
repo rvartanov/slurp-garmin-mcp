@@ -13,6 +13,7 @@ It is a fork of [Taxuspt/garmin_mcp](https://github.com/Taxuspt/garmin_mcp) (rem
 - `deploy/`: systemd units, `install.sh` / `uninstall.sh`, `env.example`, reverse proxy examples.
 - `Dockerfile`, `docker-compose.yml`: non-root HTTP service with required authentication.
 - `docs/`: user documentation. `docs/tools.md` is generated: run `uv run python scripts/generate_tools_doc.py` after adding, removing or re-describing a tool (CI checks it), and `uv run python scripts/generate_dxt_tools.py` for `dxt/manifest.json`.
+- `brand/`: the approved mark and icons ([brand/README.md](brand/README.md)). Use these; never draw a new logo. CI runs `tools/check_brand.py` (vendored from the design system, do not edit).
 - `CHANGELOG.md`: add a line under "Unreleased" for every behaviour change.
 
 ### Rules

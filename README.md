@@ -1,5 +1,7 @@
 # Slurp garmin-mcp
 
+<img src="brand/mark-dark.svg" width="128" height="128" alt="Slurp: a glass with a straw and a heartbeat as the drink">
+
 An [MCP](https://modelcontextprotocol.io) server for Garmin Connect. It gives
 Claude and other MCP clients access to your activities, health data, training
 metrics, workouts, nutrition, gear and calendar: more than 150 tools, about a
