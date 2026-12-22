@@ -406,6 +406,27 @@ class _PendingGarminClient:
         threading.Thread(target=_worker, name="garmin-login", daemon=True).start()
         return self
 
+    def retire(self):
+        """The client in use no longer saves its tokens: new ones are coming.
+
+        Returns what undoes this, for when they do not come after all.
+        """
+        if self._client is None:
+            return lambda: None
+        old = self._client.client
+        dump = old.dump
+        old.dump = lambda _path: None
+
+        def go_on():
+            old.dump = dump
+
+        return go_on
+
+    def replace(self, client):
+        """Go on with ``client``, signed in anew."""
+        self._client, self._login_error = client, None
+        self._ready.set()
+
     def login_state(self):
         """Non-blocking login status: ``"pending"``, ``"ready"`` or ``"failed"``.
 
@@ -1051,6 +1072,15 @@ def main():
             f"Serving MCP over {transport}{mode} on {http_host}:{http_port}",
             file=sys.stderr,
         )
+
+        if access is not None and access.admin is not None:
+            from garmin_mcp.access.admin import serve
+
+            try:
+                serve(store, access, people, _package_version(), _resolve_is_cn())
+            except OSError as exc:
+                print(f"Cannot serve the admin pages: {exc}", file=sys.stderr)
+                sys.exit(1)
 
     # Run the MCP server
     app.run(transport=transport)

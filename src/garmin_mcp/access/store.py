@@ -32,6 +32,8 @@ EVENT_DAYS = 90
 MAX_EVENTS = 5000
 UNUSED_CLIENT_SECONDS = 86400
 MAX_UNUSED_CLIENTS = 1000
+# 64 MB per guess (OWASP: N=2^16, r=8, p=2).
+SCRYPT_N = 2**16
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS person (
@@ -80,6 +82,10 @@ CREATE TABLE IF NOT EXISTS token (
     parent TEXT
 );
 CREATE INDEX IF NOT EXISTS token_grant ON token(grant_id);
+CREATE TABLE IF NOT EXISTS setting (
+    name TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS event (
     id INTEGER PRIMARY KEY,
     at INTEGER NOT NULL,
@@ -105,6 +111,12 @@ SERVER_GRANT = Grant(SERVER_PERSON, can_write=True)
 
 def _hash(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def _scrypt(password: str, salt: bytes) -> bytes:
+    return hashlib.scrypt(
+        password.encode("utf-8"), salt=salt, n=SCRYPT_N, r=8, p=2, maxmem=2**27, dklen=32
+    )
 
 
 def normalize_code(code: str) -> str:
@@ -175,6 +187,30 @@ class Store:
         return hmac.new(
             self._lookup_key, f"{kind}:{value}".encode(), "sha256"
         ).hexdigest()
+
+    # --- Administrator password ---------------------------------------------
+
+    def set_admin_password(self, password: str) -> None:
+        salt = os.urandom(16)
+        value = f"scrypt:{salt.hex()}:{_scrypt(password, salt).hex()}"
+        with self._write() as db:
+            db.execute(
+                "INSERT INTO setting (name, value) VALUES ('admin_password', ?) "
+                "ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+                (value,),
+            )
+
+    def admin_password(self) -> str | None:
+        """The stored hash; it changes with the password."""
+        row = self._one("SELECT value FROM setting WHERE name = 'admin_password'")
+        return row["value"] if row else None
+
+    def check_admin_password(self, password: str) -> bool:
+        stored = self.admin_password()
+        if stored is None:
+            return False
+        _, salt, digest = stored.split(":")
+        return hmac.compare_digest(_scrypt(password, bytes.fromhex(salt)).hex(), digest)
 
     # --- Log of sign-ins and refusals ---------------------------------------
 
@@ -533,6 +569,9 @@ class Store:
         if row is not None and now - (row["last_used_at"] or 0) >= 60:
             with self._write() as db:
                 db.execute("UPDATE access_grant SET last_used_at = ? WHERE id = ?", (now, grant_id))
+
+    def grant(self, grant_id: str) -> sqlite3.Row | None:
+        return next((row for row in self.grants() if row["id"] == grant_id), None)
 
     def grants(self) -> list[sqlite3.Row]:
         return self._all(

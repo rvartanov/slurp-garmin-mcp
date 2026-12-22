@@ -60,6 +60,7 @@ same Garmin account is recognised.
 | `revoke ID` | End one connection or withdraw an invitation |
 | `remove-person ID` | End all access of a person; deletes their Garmin session and downloads |
 | `log` | Sign-ins and refusals |
+| `admin-password` | Set the password of the [admin pages](admin.md) |
 
 Changes count at the next request; no restart is needed.
 

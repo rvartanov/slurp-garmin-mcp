@@ -15,12 +15,24 @@ _TRUE = ("1", "true", "yes", "on")
 
 
 @dataclass(frozen=True)
+class AdminSettings:
+    host: str
+    port: int
+    url: str
+
+    @property
+    def secure(self) -> bool:
+        return self.url.startswith("https://")
+
+
+@dataclass(frozen=True)
 class AccessSettings:
     public_url: str
     store_dir: str
     store_key: str
     open_sign_in: bool = False
     redirect_hosts: tuple[str, ...] = DEFAULT_REDIRECT_HOSTS
+    admin: AdminSettings | None = None
 
     @property
     def resource(self) -> str:
@@ -41,9 +53,9 @@ def is_loopback_name(host: str | None) -> bool:
         return False
 
 
-def resolve_public_url() -> str | None:
-    """Read GARMIN_MCP_PUBLIC_URL: the origin clients use, without a path."""
-    raw = os.getenv("GARMIN_MCP_PUBLIC_URL", "").strip().rstrip("/")
+def resolve_public_url(name: str = "GARMIN_MCP_PUBLIC_URL") -> str | None:
+    """Read an origin that browsers and clients use, without a path."""
+    raw = os.getenv(name, "").strip().rstrip("/")
     if not raw:
         return None
     parts = urlsplit(raw)
@@ -59,7 +71,7 @@ def resolve_public_url() -> str | None:
         )
     ):
         raise ValueError(
-            "GARMIN_MCP_PUBLIC_URL must be the public origin of this server, "
+            f"{name} must be an origin as people type it, "
             "https and without a path (for example https://garmin.example.com)"
         )
     return f"{parts.scheme}://{parts.netloc.lower()}"
@@ -88,6 +100,36 @@ def resolve_store_key() -> str:
     return key
 
 
+def resolve_admin(public_url: str) -> AdminSettings | None:
+    """The address of the admin pages, or None when they are off."""
+    listen = os.getenv("GARMIN_MCP_ADMIN_LISTEN", "").strip()
+    if not listen:
+        return None
+    parts = urlsplit(f"//{listen}")
+    try:
+        host, port = parts.hostname, parts.port
+    except ValueError:
+        host = port = None
+    if not host or not port or parts.path or parts.username is not None:
+        raise ValueError(
+            "GARMIN_MCP_ADMIN_LISTEN must be an address and port, for example 127.0.0.1:8001"
+        )
+    url = resolve_public_url("GARMIN_MCP_ADMIN_URL")
+    if url is None:
+        if not is_loopback_name(host):
+            raise ValueError(
+                "GARMIN_MCP_ADMIN_LISTEN needs GARMIN_MCP_ADMIN_URL: the https origin "
+                "you open the admin pages at (for example https://garmin-admin.example.com)"
+            )
+        url = f"http://{parts.netloc.lower()}"
+    if url == public_url:
+        raise ValueError(
+            "GARMIN_MCP_ADMIN_URL must differ from GARMIN_MCP_PUBLIC_URL: the admin pages "
+            "have an address of their own, so they can stay off the internet"
+        )
+    return AdminSettings(host, port, url)
+
+
 def load_settings() -> AccessSettings | None:
     """The settings, or None when the access layer is off."""
     public_url = resolve_public_url()
@@ -106,4 +148,5 @@ def load_settings() -> AccessSettings | None:
         store_key=resolve_store_key(),
         open_sign_in=os.getenv("GARMIN_MCP_OPEN_SIGN_IN", "").strip().lower() in _TRUE,
         redirect_hosts=DEFAULT_REDIRECT_HOSTS + extra,
+        admin=resolve_admin(public_url),
     )

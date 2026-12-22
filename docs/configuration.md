@@ -51,6 +51,8 @@ Details and advice are in [security.md](security.md).
 | `GARMIN_MCP_STORE_KEY`, `GARMIN_MCP_STORE_KEY_FILE` | Needed for the sign-in: encrypts the Garmin sessions of people who sign in. At least 32 characters. |
 | `GARMIN_MCP_STORE_DIR` | Where people, connections and their sessions are kept. Default `<state directory>/access`. |
 | `GARMIN_MCP_OAUTH_REDIRECT_HOSTS` | More hosts that may receive a sign-in, comma-separated, next to `claude.ai`, `claude.com`, `chatgpt.com` and loopback. |
+| `GARMIN_MCP_ADMIN_LISTEN` | Address and port of the [admin pages](admin.md), such as `127.0.0.1:8001`. Off when not set. Needs `GARMIN_MCP_PUBLIC_URL`. |
+| `GARMIN_MCP_ADMIN_URL` | The origin you open the admin pages at, such as `https://garmin-admin.example.com`. Needed unless they listen on loopback only and you open them there. |
 | `GARMIN_MCP_OPEN_SIGN_IN` | `true` lets anyone with a Garmin account sign in without an invitation. Off by default. |
 
 Both can be set together; a request must then pass both. `/healthz` and

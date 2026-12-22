@@ -14,7 +14,7 @@ from starlette.testclient import TestClient
 
 import garmin_mcp
 from garmin_mcp import http_auth
-from garmin_mcp.access import accounts, web_routes
+from garmin_mcp.access import accounts, garmin_login, web_routes
 from garmin_mcp.access.store import Store
 
 URL = "https://garmin.example.test"
@@ -208,7 +208,7 @@ def make_server(monkeypatch, tmp_path):
     server_account = FakeGarmin()
     server_account.client.profile = "server"
     monkeypatch.setattr(garmin_mcp, "init_api", lambda *_args: server_account)
-    monkeypatch.setattr(web_routes, "Garmin", FakeGarmin)
+    monkeypatch.setattr(garmin_login, "Garmin", FakeGarmin)
     monkeypatch.setattr(accounts, "Garmin", FakeGarmin)
     monkeypatch.setattr(web_routes, "asyncio", SimpleNamespace(sleep=_no_sleep))
     monkeypatch.setenv("STATE_DIRECTORY", str(tmp_path))

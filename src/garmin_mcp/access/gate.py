@@ -165,6 +165,7 @@ class AccessGate:
             if retry_after is not None:
                 await http_auth._too_many_failures(retry_after)(scope, receive, send)
                 return
+            self._store.log("refused", "personal address")
         await _not_found(scope, receive, send)
 
 

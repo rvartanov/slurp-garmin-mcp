@@ -1,11 +1,14 @@
 """garmin-mcp-access: admit people and manage connections on the server."""
 
 import argparse
+import getpass
 import sys
 from datetime import datetime
 
 from garmin_mcp.access.settings import load_settings
 from garmin_mcp.access.store import SERVER_PERSON, Store
+
+ADMIN_PASSWORD_MIN_LENGTH = 12
 
 
 def _when(seconds: int | None) -> str:
@@ -61,6 +64,10 @@ def _parser() -> argparse.ArgumentParser:
     revoke = commands.add_parser("revoke", help="end a connection or withdraw an invitation")
     revoke.add_argument("id")
 
+    commands.add_parser(
+        "admin-password", help="set the password of the admin pages (asks for it)"
+    )
+
     remove = commands.add_parser(
         "remove-person", help="end all access of a person and delete their Garmin session"
     )
@@ -103,7 +110,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"No person {person}; see `garmin-mcp-access list`.", file=sys.stderr)
         return 1
 
-    if args.command == "invite":
+    if args.command == "admin-password":
+        password = getpass.getpass("New password (at least 12 characters): ")
+        if len(password) < ADMIN_PASSWORD_MIN_LENGTH:
+            print("Too short; nothing changed.", file=sys.stderr)
+            return 1
+        if getpass.getpass("Again: ") != password:
+            print("Not the same; nothing changed.", file=sys.stderr)
+            return 1
+        store.set_admin_password(password)
+        store.log("admin", "admin-password")
+        print("Done. Open admin pages have to sign in again.")
+    elif args.command == "invite":
         _, code = store.create_invitation(args.label, not args.read_only, args.days, person)
         print(f"Address to connect: {settings.resource}")
         print(f"Invitation code:    {code}")
