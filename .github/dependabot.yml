@@ -16,3 +16,7 @@ updates:
     groups:
       python:
         patterns: ["*"]
+    ignore:
+      # The server is written for the MCP SDK v1 API; v2 is a port, not a bump.
+      - dependency-name: mcp
+        update-types: ["version-update:semver-major"]

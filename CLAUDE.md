@@ -40,7 +40,7 @@ These files are your source of truth for:
 
 ### Library Version
 
-Currently using: `garminconnect==0.3.20` (see [pyproject.toml](pyproject.toml))
+Currently using: `garminconnect==0.3.22` (see [pyproject.toml](pyproject.toml))
 
 ### Important Note
 
@@ -302,11 +302,11 @@ Check logs at:
 
 ## Key Dependencies
 
-- `garminconnect==0.3.20` - Garmin Connect API wrapper
+- `garminconnect==0.3.22` - Garmin Connect API wrapper
 - `mcp>=1.23.0` - Model Context Protocol SDK
 - `fitparse>=1.2.0` - FIT file parsing for activity analysis
-- `python-dotenv==1.2.2` - Environment variable management
-- `requests==2.33.0` - HTTP client
+- `python-dotenv==1.2.4` - Environment variable management
+- `requests==2.34.2` - HTTP client
 
 ## Resources
 
