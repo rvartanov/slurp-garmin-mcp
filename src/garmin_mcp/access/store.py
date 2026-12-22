@@ -393,6 +393,15 @@ class Store:
                 (client_id, json.dumps(metadata), now),
             )
 
+    def keep_client(self, client_id: str, metadata: dict) -> None:
+        """Somebody signed in with this client: it stays from now on."""
+        with self._write() as db:
+            db.execute(
+                "INSERT INTO client (id, metadata, created_at, connected) VALUES (?, ?, ?, 1) "
+                "ON CONFLICT (id) DO UPDATE SET connected = 1",
+                (client_id, json.dumps(metadata), self.now()),
+            )
+
     def client(self, client_id: str) -> dict | None:
         row = self._one("SELECT metadata FROM client WHERE id = ?", client_id)
         return json.loads(row["metadata"]) if row else None
@@ -410,7 +419,6 @@ class Store:
                 "created_at) VALUES (?, 'oauth', ?, ?, ?, ?, ?)",
                 (grant_id, person_id, client_id, label, can_write, self.now()),
             )
-            db.execute("UPDATE client SET connected = 1 WHERE id = ?", (client_id,))
             access, refresh = self._issue(db, grant_id, resource)
         return grant_id, access, refresh
 

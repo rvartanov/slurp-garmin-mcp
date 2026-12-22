@@ -37,6 +37,9 @@ class RequestCounter(http_auth.FailedAuthLimiter):
 
     MAX_FAILURES = 30
     WINDOW_SECONDS = 3600
+    # When the proxy does not pass on the client address, everyone has the same
+    # one. That is never blocked, or a stranger could lock everybody out.
+    SHARED = ("unknown", "127.0.0.1", "::1")
 
     def __init__(self):
         super().__init__()
@@ -57,11 +60,7 @@ class SignInLimiter(http_auth.FailedAuthLimiter):
 
     Unlike a wrong token on the MCP endpoint, a throttled address or account
     is refused before the attempt: each one is a sign-in at Garmin.
-    When the proxy does not pass on the client address, everyone has the same
-    one; that is never blocked, or a stranger could lock everybody out.
     """
-
-    _SHARED = ("unknown", "127.0.0.1", "::1")
 
     def __init__(self):
         super().__init__()
@@ -71,7 +70,7 @@ class SignInLimiter(http_auth.FailedAuthLimiter):
         now = self._clock()
         address = self._address(scope)
         started, count = self._failures.get(self._bucket(address), (now, 0))
-        if address not in self._SHARED and count >= self.MAX_FAILURES and now - started < self.WINDOW_SECONDS:
+        if address not in RequestCounter.SHARED and count >= self.MAX_FAILURES and now - started < self.WINDOW_SECONDS:
             return True
         return account is not None and self._accounts.count(account) >= _AccountFailures.LIMIT
 
@@ -369,9 +368,11 @@ class SignInWeb:
                 return self._gone(request)
             return self._show(request, pending, "error_code", 400)
         except GarminConnectTooManyRequestsError:
+            self._limiter.failed(request.scope, None)
             return self._show(request, pending, "error_busy", 503)
         except Exception as exc:  # noqa: BLE001
             self._store.log("garmin_error", type(exc).__name__)
+            self._limiter.failed(request.scope, None)
             pending.garmin = pending.mfa_state = None
             return self._show(request, pending, "error_garmin", 502)
         return await self._admit(request, pending, garmin)
@@ -389,6 +390,7 @@ class SignInWeb:
         pending.garmin = pending.mfa_state = None
         if not garmin.client.di_token:
             # Garmin gave a short web session only; it cannot be kept.
+            self._limiter.failed(request.scope, None)
             self._store.log("garmin_error", "no lasting session")
             return self._show(request, pending, "error_garmin", 502)
         try:
@@ -403,7 +405,9 @@ class SignInWeb:
             self._limiter.failed(request.scope, None)
             self._store.log("refused", "not admitted")
             return self._show(request, pending, "error_invitation", 400)
-        self._people.signed_in(person["id"], garmin.client.dumps())
+        await anyio.to_thread.run_sync(
+            self._people.signed_in, person["id"], garmin.client.dumps()
+        )
         self._store.log("signed_in", person["label"])
         return self._finish(
             pending, person["id"], pending.wants_write and bool(person["can_write"])
@@ -446,7 +450,8 @@ class _Counted:
         if len(scope["query_string"]) > self.MAX_QUERY_BYTES:
             await Response(status_code=414)(scope, receive, send)
             return
-        if scope["method"] == self._method:
+        shared = self._counter._address(scope) in RequestCounter.SHARED
+        if scope["method"] == self._method and not shared:
             retry_after = self._counter.record_failure(scope, "")
             if retry_after is not None:
                 await http_auth._too_many_failures(retry_after)(scope, receive, send)

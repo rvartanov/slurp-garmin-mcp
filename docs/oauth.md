@@ -82,8 +82,9 @@ sudo systemd-run --pipe --wait --uid=garmin-mcp -p EnvironmentFile=/etc/slurp-ga
   signs in to Garmin the way `garmin-mcp-auth` does. The password goes to
   Garmin once and is never stored; the resulting session is stored encrypted.
 - Access tokens last an hour, refresh tokens 90 days from their last use. A
-  refresh token is replaced on use; when an old one comes back later, the whole
-  connection ends.
+  refresh token is replaced on use. When an old one comes back after a minute,
+  or two copies of a connection both go on refreshing, the whole connection
+  ends (`token_reused` in the log) and the app has to connect again.
 - Codes go only to `claude.ai`, `claude.com`, `chatgpt.com` and the user's own
   computer (loopback), plus the hosts in `GARMIN_MCP_OAUTH_REDIRECT_HOSTS`.
 - A read-only connection does not see write tools and cannot call them. The

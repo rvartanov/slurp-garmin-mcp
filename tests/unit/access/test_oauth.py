@@ -472,3 +472,28 @@ def test_an_older_garmin_client_does_not_overwrite_a_new_sign_in(server):
     assert server.store.load_session(anna) == "new"
     people._saver(anna)("newer")
     assert server.store.load_session(anna) == "newer"
+
+
+def test_shared_address_does_not_stop_new_connections(server):
+    server.http._transport.client = ("127.0.0.1", 50000)
+    client_id = server.register().json()["client_id"]
+    assert {server.start(client_id=client_id)[1].status_code for _ in range(61)} == {302}
+    assert {server.register().status_code for _ in range(31)} == {201}
+
+
+def test_client_may_ask_for_other_scopes_than_it_registered(server):
+    client_id = server.register(scope="garmin:read openid").json()["client_id"]
+    for scope in ("garmin:read offline_access", "openid profile"):
+        answer = server.start(client_id=client_id, scope=scope)[1]
+        assert "/signin/" in answer.headers["location"]
+
+
+def test_registration_flood_does_not_break_a_sign_in_under_way(server, monkeypatch):
+    monkeypatch.setattr(store, "MAX_UNUSED_CLIENTS", 2)
+    _, invitation = server.store.create_invitation("x", True, person_id="server")
+    client_id, path = server.open_page()
+    for _ in range(3):
+        server.register()
+    assert server.store.client(client_id) is None
+    code = code_of(server.submit(path, invitation=invitation))
+    assert server.token(client_id, code).status_code == 200

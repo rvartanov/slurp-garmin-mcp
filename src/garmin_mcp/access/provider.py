@@ -44,6 +44,7 @@ class PendingSignIn:
     id: str
     client_id: str
     client_name: str
+    client_metadata: dict
     params: AuthorizationParams
     expires_at: float
     browser: str | None = None  # hash of the cookie of the browser that opened it
@@ -72,6 +73,14 @@ class PendingSignIn:
 class Code(AuthorizationCode):
     person_id: str
     can_write: bool
+
+
+class Client(OAuthClientInformationFull):
+    def validate_scope(self, requested_scope: str | None) -> list[str] | None:
+        """Leave out what this server does not know instead of refusing: the
+        person at the sign-in page decides the rights, not the client."""
+        known = [s for s in SCOPES if s in (requested_scope or "").split()]
+        return known or None
 
 
 def _scopes(can_write: bool) -> list[str]:
@@ -141,7 +150,7 @@ class Provider:
         metadata = self._store.client(client_id)
         if metadata is None:
             return None
-        client = OAuthClientInformationFull.model_validate(metadata)
+        client = Client.model_validate(metadata)
         if client.token_endpoint_auth_method != "none":
             client.client_secret = self._store.client_secret(client_id)
         return client
@@ -172,14 +181,16 @@ class Provider:
         if len(self._pending) >= MAX_PENDING:
             # Make room instead of refusing, or a stranger could keep everyone
             # out: first a page nobody opened, then the oldest one.
+            # One that waits for the Garmin code goes last.
             idle = [p for p in self._pending.values() if not p.busy]
             if not idle:
                 raise AuthorizeError("temporarily_unavailable", "Too many sign-ins at once.")
-            self.drop(next((p for p in idle if p.browser is None), idle[0]))
+            self.drop(min(idle, key=lambda p: (p.garmin is not None, p.browser is not None)))
         pending = PendingSignIn(
             id=secrets.token_urlsafe(32),
             client_id=client.client_id or "",
             client_name=client.client_name or "",
+            client_metadata=self._store.client(client.client_id or "") or {},
             params=params,
             expires_at=self._clock() + SIGN_IN_SECONDS,
         )
@@ -196,6 +207,8 @@ class Provider:
 
     def issue_code(self, pending: PendingSignIn, person_id: str, can_write: bool) -> str:
         """End the sign-in with an authorization code."""
+        # Its registration may have made room for others in the meantime.
+        self._store.keep_client(pending.client_id, pending.client_metadata)
         value = secrets.token_urlsafe(32)
         self._codes[_hash(value)] = Code(
             code=value,

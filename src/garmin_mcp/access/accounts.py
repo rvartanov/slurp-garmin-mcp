@@ -61,6 +61,8 @@ class People:
         self._make_pending = make_pending
         self._is_cn = is_cn
         self._lock = threading.Lock()
+        # Apart from _lock: a slow write must not hold up everyone's calls.
+        self._saving = threading.Lock()
         self._clients = {SERVER_PERSON: (server_client, 0.0)}
         # Goes up at each sign-in: an older client no longer saves its session.
         self._sign_ins: Counter[str] = Counter()
@@ -84,17 +86,23 @@ class People:
 
     def signed_in(self, person_id: str, session: str) -> None:
         """Save a new Garmin session; the next call uses it."""
+        self._forget(person_id)
+        with self._saving:
+            self._store.save_session(person_id, session)
+        # Also a client made in between, from the old session.
+        self._forget(person_id)
+
+    def _forget(self, person_id: str) -> None:
         with self._lock:
             self._sign_ins[person_id] += 1
             self._clients.pop(person_id, None)
-            self._store.save_session(person_id, session)
 
     def _saver(self, person_id: str):
         with self._lock:
             mine = self._sign_ins[person_id]
 
         def save(session: str) -> None:
-            with self._lock:
+            with self._saving:
                 if self._sign_ins[person_id] == mine:
                     self._store.save_session(person_id, session)
 
