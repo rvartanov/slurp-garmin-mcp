@@ -108,6 +108,8 @@ All notable changes to Slurp garmin-mcp. The format follows
 
 ### Changed
 
+- Dependencies updated: garminconnect 0.3.22, requests 2.34.2, python-dotenv
+  1.2.4 and the locked transitive packages. The MCP SDK stays on v1.
 - garminconnect 0.3.2 → 0.3.20. Fixes Garmin Connect China login (upstream
   #257, #345) and makes about 200 more library methods available for new
   tools. Requires Python 3.12 or newer; CI tests 3.12, 3.13 and 3.14. The
