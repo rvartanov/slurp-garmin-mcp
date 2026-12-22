@@ -46,7 +46,12 @@ Details and advice are in [security.md](security.md).
 |---|---|
 | `GARMIN_MCP_HTTP_TOKEN`, `GARMIN_MCP_HTTP_TOKEN_FILE` | Bearer token. Every request must send `Authorization: Bearer <token>`; anything else gets `401`. |
 | `GARMIN_MCP_URL_SECRET`, `GARMIN_MCP_URL_SECRET_FILE` | URL secret. The MCP endpoints exist only under `/<secret>/` (`/<secret>/mcp`); every other path gets `404`. At least 16 characters; letters, digits and `-._~`. |
-| `GARMIN_MCP_REQUIRE_AUTH` | `true` makes the server refuse to start an HTTP transport when neither of the two is set. The Docker image and the service example set it. |
+| `GARMIN_MCP_REQUIRE_AUTH` | `true` makes the server refuse to start an HTTP transport when neither of the two is set and `GARMIN_MCP_PUBLIC_URL` is not either. The Docker image and the service example set it. |
+| `GARMIN_MCP_PUBLIC_URL` | The public origin of this server, such as `https://garmin.example.com`. Turns on the [OAuth sign-in](oauth.md). Its host is accepted without listing it in `GARMIN_MCP_ALLOWED_HOSTS`, and the server runs without sessions. |
+| `GARMIN_MCP_STORE_KEY`, `GARMIN_MCP_STORE_KEY_FILE` | Needed for the sign-in: encrypts the Garmin sessions of people who sign in. At least 32 characters. |
+| `GARMIN_MCP_STORE_DIR` | Where people, connections and their sessions are kept. Default `<state directory>/access`. |
+| `GARMIN_MCP_OAUTH_REDIRECT_HOSTS` | More hosts that may receive a sign-in, comma-separated, next to `claude.ai`, `claude.com`, `chatgpt.com` and loopback. |
+| `GARMIN_MCP_OPEN_SIGN_IN` | `true` lets anyone with a Garmin account sign in without an invitation. Off by default. |
 
 Both can be set together; a request must then pass both. `/healthz` and
 `/readyz` never need either. Generate a value with `openssl rand -hex 32`.

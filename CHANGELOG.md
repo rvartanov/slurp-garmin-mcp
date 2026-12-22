@@ -8,6 +8,12 @@ All notable changes to Slurp garmin-mcp. The format follows
 
 ### Added
 
+- OAuth sign-in, off by default (`GARMIN_MCP_PUBLIC_URL`): a client connects by
+  address alone, the user signs in to Garmin on the server's own page and picks
+  read only or read and write. New people need a one-time invitation. Personal
+  addresses `/mcp/<secret>` for clients that cannot sign in. The new command
+  `garmin-mcp-access` admits people and ends or changes connections. See
+  `docs/oauth.md`. The shared URL secret and bearer token work as before.
 - `get_calendar_events` returns `event_id`, Garmin's id for the calendar
   event, in preparation for tools that change and delete events.
 - `GARMIN_MCP_ALLOWED_HOSTS` and `GARMIN_MCP_ALLOWED_ORIGINS`: host names and

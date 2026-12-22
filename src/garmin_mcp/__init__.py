@@ -20,6 +20,7 @@ from garminconnect import Garmin, GarminConnectAuthenticationError, GarminConnec
 # Import all modules
 from garmin_mcp import token_utils
 from garmin_mcp import http_auth
+from garmin_mcp.access import settings as access_settings
 from garmin_mcp import activity_management
 from garmin_mcp import health_wellness
 from garmin_mcp import user_profile
@@ -770,6 +771,7 @@ The most used ones:
   GARMIN_MCP_HOST / _PORT    HTTP bind address (default 127.0.0.1:8000)
   GARMIN_MCP_HTTP_TOKEN      require 'Authorization: Bearer <token>' (or _FILE)
   GARMIN_MCP_URL_SECRET      serve MCP under /<secret>/mcp only (or _FILE)
+  GARMIN_MCP_PUBLIC_URL      let people sign in with OAuth at this address
   GARMIN_MCP_REQUIRE_AUTH    true: refuse to serve HTTP without a token/secret
   GARMIN_MCP_ALLOWED_HOSTS   public host name(s) a proxy or tunnel forwards
   GARMIN_TOOL_PROFILE        built-in tool subset
@@ -829,8 +831,19 @@ def main():
         enabled_tools, disabled_tools = _resolve_tool_filters()
         transport, http_host, http_port = _parse_transport_config()
         stateless_http = _resolve_stateless_http()
+        # Sign-in with OAuth and rights per connection; None when off.
+        access = None if transport == "stdio" else access_settings.load_settings()
+        if access is not None:
+            if transport != "streamable-http":
+                raise ValueError(
+                    "GARMIN_MCP_PUBLIC_URL needs GARMIN_MCP_TRANSPORT=streamable-http"
+                )
+            # No sessions: each request stands on its own rights.
+            stateless_http = True
         transport_security = (
-            None if transport == "stdio" else http_auth.resolve_transport_security()
+            None
+            if transport == "stdio"
+            else http_auth.resolve_transport_security(access.public_url if access else None)
         )
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
@@ -844,7 +857,22 @@ def main():
     # again on a later call.
     pending_client = _PendingGarminClient(timeout=90.0)
     pending_client.start(lambda: init_api(email, password))
-    garmin_client = _GarminProxy(pending_client)
+    people = None
+    if access is None:
+        garmin_client = _GarminProxy(pending_client)
+    else:
+        from garmin_mcp.access.accounts import People, PersonClient
+        from garmin_mcp.access.store import Store
+
+        try:
+            store = Store(access.store_dir, access.store_key)
+        except OSError as exc:
+            print(f"Cannot open the access store: {exc}", file=sys.stderr)
+            sys.exit(1)
+        people = People(
+            store, pending_client, lambda: _PendingGarminClient(timeout=90.0), _resolve_is_cn()
+        )
+        garmin_client = _GarminProxy(PersonClient(people))
 
     # Configure all modules with the Garmin client
     activity_management.configure(garmin_client)
@@ -874,7 +902,10 @@ def main():
 
     # Create the MCP app, wrapped so the env-var filter can drop tools.
     # host/port only matter for the HTTP transports; stdio ignores them.
-    fastmcp = FastMCP(
+    server_class = FastMCP
+    if access is not None:
+        from garmin_mcp.access.server import AccessFastMCP as server_class
+    fastmcp = server_class(
         "Slurp garmin-mcp",
         host=http_host,
         port=http_port,
@@ -966,22 +997,37 @@ def main():
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
             sys.exit(1)
-        if http_auth.require_auth() and not (http_token or url_secret):
+        if http_auth.require_auth() and not (http_token or url_secret or access):
             print(
                 "GARMIN_MCP_REQUIRE_AUTH is set: refusing to serve HTTP without "
                 "GARMIN_MCP_HTTP_TOKEN or GARMIN_MCP_URL_SECRET (or their _FILE "
-                "variants).",
+                "variants), or GARMIN_MCP_PUBLIC_URL.",
                 file=sys.stderr,
             )
             sys.exit(1)
-        if http_token:
+        if access is not None:
+            from garmin_mcp.access.setup import install
+
+            install(
+                fastmcp, store, access, people, http_token, url_secret, is_cn=_resolve_is_cn()
+            )
+            print(
+                f"Clients connect to {access.resource} and sign in; "
+                + (
+                    "anyone with a Garmin account may (GARMIN_MCP_OPEN_SIGN_IN)."
+                    if access.open_sign_in
+                    else "new people need an invitation (garmin-mcp-access invite)."
+                ),
+                file=sys.stderr,
+            )
+        if http_token and access is None:
             http_auth.install_http_bearer_auth(fastmcp, http_token)
             print(
                 "HTTP requests must send 'Authorization: Bearer <GARMIN_MCP_HTTP_TOKEN>'; "
                 "/healthz and /readyz stay open.",
                 file=sys.stderr,
             )
-        if url_secret:
+        if url_secret and access is None:
             # Installed last so it is the outermost gate.
             http_auth.install_url_secret(fastmcp, url_secret)
             print(
@@ -997,7 +1043,7 @@ def main():
                 + ", ".join(transport_security.allowed_origins),
                 file=sys.stderr,
             )
-        if not (http_token or url_secret) and not http_auth.is_loopback(http_host):
+        if not (http_token or url_secret or access) and not http_auth.is_loopback(http_host):
             print(http_auth.exposure_warning(http_host, http_port), file=sys.stderr)
 
         mode = " (stateless)" if stateless_http and transport == "streamable-http" else ""

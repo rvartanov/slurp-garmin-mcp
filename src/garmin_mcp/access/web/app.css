@@ -1,0 +1,40 @@
+/* Slurp's own styles. Colours and sizes come from ds/tokens.css only. */
+.slurp-error {
+  color: var(--error);
+  background: var(--error-bg);
+  border-color: var(--error);
+}
+.slurp-choice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-height: var(--control);
+  padding: var(--space-2) 0;
+}
+.slurp-choice .ds-hint { display: block; }
+.slurp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+fieldset {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+legend {
+  padding: 0 var(--space-2);
+  font-weight: 600;
+}
+.slurp-main { max-width: var(--task-width); }
+.slurp-form {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+}
+.slurp-form fieldset {
+  display: grid;
+  gap: var(--space-3);
+}
+.slurp-form p, .slurp-form .ds-field { margin: 0; }
