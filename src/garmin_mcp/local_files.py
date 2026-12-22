@@ -9,6 +9,8 @@ the AI client. The rule for those paths:
   to that directory or below it.
 - Not set, HTTP transport: the same, with a default directory the server
   creates under its state directory (<state>/downloads).
+- A person who signed in through the access layer: always a directory of
+  their own (<access store>/people/<id>/downloads).
 - Not set, stdio: no restriction (the client runs as the local user anyway).
 
 Fork-specific module.
@@ -49,6 +51,13 @@ def default_download_dir() -> str:
 
 def allowed_root() -> Optional[str]:
     """Real path that tool file paths must stay in, or None for no limit."""
+    from garmin_mcp.access import accounts, settings
+
+    person = accounts.foreign_person()
+    if person is not None:
+        # People who signed in never see the files of the server's own account
+        # or of each other.
+        return os.path.realpath(os.path.join(settings.resolve_store_dir(), "people", person, "downloads"))
     env_dir = os.getenv("GARMIN_FIT_DOWNLOAD_DIR")
     if env_dir:
         return os.path.realpath(os.path.expanduser(env_dir))

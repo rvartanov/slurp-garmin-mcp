@@ -10,13 +10,21 @@ server runs:
   and the client connects to its URL. This is the only option for claude.ai
   in the browser and the mobile apps.
 
-A remote URL has one of two forms, depending on how the server is protected
+A remote URL has one of three forms, depending on how the server is protected
 ([security.md](security.md)):
 
 | Protection | URL | Extra |
 |---|---|---|
+| OAuth sign-in | `https://garmin.example.com/mcp` | none; the client opens a sign-in page ([oauth.md](oauth.md)) |
 | URL secret | `https://garmin.example.com/<secret>/mcp` | none; the URL is the credential |
 | Bearer token | `https://garmin.example.com/mcp` | header `Authorization: Bearer <token>` |
+
+## ChatGPT
+
+Needs the [OAuth sign-in](oauth.md). In ChatGPT add a custom connector (app)
+with the URL `https://garmin.example.com/mcp` and authentication "OAuth", and
+finish the sign-in page. Which plans offer custom connectors changes; see
+OpenAI's help pages.
 
 ## Claude.ai (custom connector)
 
@@ -30,6 +38,9 @@ from the internet over HTTPS.
 3. Name it (for example "Garmin") and paste the URL
    `https://garmin.example.com/<secret>/mcp`. Leave the OAuth fields empty.
 4. Enable the connector in a chat and ask "Show my recent activities".
+
+With the [OAuth sign-in](oauth.md) the URL is `https://garmin.example.com/mcp`
+instead; choose **Connect** and finish the sign-in page.
 
 The custom connector dialog takes a URL and optional OAuth settings, not a
 custom header; that is what the URL secret is for. Set

@@ -33,6 +33,8 @@ dependencies = [
     # MCPServer). Cap until the server is ported to the new API.
     "mcp>=1.28.1,<2",
     "fitparse>=1.2.0",
+    # Encrypts the Garmin sessions of people who sign in (garmin_mcp.access).
+    "cryptography>=46",
 ]
 
 [project.urls]
@@ -45,6 +47,7 @@ Changelog = "https://github.com/rvartanov/slurp-garmin-mcp/blob/main/CHANGELOG.m
 garmin-mcp = "garmin_mcp:main"
 slurp-garmin-mcp = "garmin_mcp:main"
 garmin-mcp-auth = "garmin_mcp.auth_cli:main"
+garmin-mcp-access = "garmin_mcp.access.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/garmin_mcp"]

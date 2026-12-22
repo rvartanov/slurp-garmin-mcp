@@ -137,15 +137,19 @@ def resolve_allowed_origins() -> list[str]:
     return origins
 
 
-def resolve_transport_security():
+def resolve_transport_security(public_url: str | None = None):
     """DNS-rebinding settings for the MCP SDK, or None for the SDK default.
 
     The SDK only protects a loopback bind and then accepts loopback Host
     headers only, so a tunnel that forwards the public Host (Tailscale Funnel)
     gets 421. With GARMIN_MCP_ALLOWED_HOSTS set, protection is on for every
-    bind address and accepts loopback plus the listed names.
+    bind address and accepts loopback plus the listed names. The host of
+    ``public_url`` (GARMIN_MCP_PUBLIC_URL) counts as listed.
     """
     hosts = resolve_allowed_hosts()
+    if public_url is not None:
+        name = public_url.partition("://")[2]
+        hosts += [name] if ":" in name.rsplit("]", 1)[-1] else [name, f"{name}:*"]
     origins = resolve_allowed_origins()
     if not hosts:
         if origins:

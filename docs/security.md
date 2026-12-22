@@ -25,8 +25,9 @@ commit tokens, the environment file or secret files to a repository.
   front, `GARMIN_MCP_REQUIRE_AUTH=true`, and the bearer token rather than the
   URL secret whenever the client can send a header.
 
-Only the MCP endpoint, `/healthz` and `/readyz` need to be reachable; there is
-no admin interface.
+Only the MCP endpoint, `/healthz` and `/readyz` need to be reachable; with
+[OAuth](oauth.md) also `/.well-known/`, `/authorize`, `/token`, `/register`,
+`/revoke`, `/signin/` and `/assets/`. There is no admin interface.
 
 ## Never serve HTTP beyond loopback without authentication
 
@@ -64,6 +65,20 @@ so:
 Both are compared in constant time, and both can be combined. Neither applies
 to `/healthz` and `/readyz`, which only report "up" and "logged in".
 
+## OAuth sign-in
+
+With `GARMIN_MCP_PUBLIC_URL` every client gets its own token, with its own
+rights, that you can end on its own ([oauth.md](oauth.md)). Prefer it over a
+shared secret when a client supports it. What to protect in addition:
+
+- `GARMIN_MCP_STORE_KEY_FILE`: decrypts the Garmin sessions. Keep it apart from
+  the store and its backups.
+- The access store (`<state directory>/access`): codes and tokens are in it as
+  hashes only, but it holds the encrypted sessions and who has access.
+
+The sign-in page refuses after 10 failed attempts in 10 minutes from one
+address, and after 5 in 15 minutes for one Garmin account.
+
 ## Failed sign-ins
 
 A wrong bearer token or URL secret is counted per client address (an IPv6 /64
@@ -88,7 +103,7 @@ To block such clients at the firewall, a fail2ban filter for the systemd unit:
 
 ```ini
 [Definition]
-failregex = ^.*HTTP auth failed from <ADDR>: wrong (?:bearer token|URL secret)$
+failregex = ^.*HTTP auth failed from <ADDR>: wrong (?:bearer token|URL secret|personal address|sign-in)$
 journalmatch = _SYSTEMD_UNIT=slurp-garmin-mcp.service
 ```
 
