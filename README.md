@@ -10,10 +10,14 @@ More than a third of them can also change things.
 It runs locally next to a desktop client, or as a service on a server
 (systemd or Docker) for claude.ai and other remote clients.
 
-> Not affiliated with Garmin. Garmin Connect has no public API for personal
-> use; this server uses the same endpoints as the Garmin Connect website,
-> through [python-garminconnect](https://github.com/cyberjunky/python-garminconnect).
-> Those endpoints can change without notice.
+> Not affiliated with Garmin. This server uses the same endpoints as the
+> Garmin Connect website, through
+> [python-garminconnect](https://github.com/cyberjunky/python-garminconnect).
+> Those endpoints can change without notice. Garmin's own
+> [Personal API](https://developer.garmin.com/gc-developer-program/personal/personal-faq/)
+> gives you a selection of your data with a key you make yourself. This server
+> does not use it, because it also changes things in Garmin Connect and offers
+> data that the Personal API may leave out.
 
 ## Quick start (local)
 
