@@ -31,7 +31,7 @@ from starlette.responses import JSONResponse
 
 # Probes carry no Garmin data and are polled by orchestrators that usually
 # cannot attach headers.
-UNAUTHENTICATED_PATHS = frozenset({"/healthz", "/readyz"})
+UNAUTHENTICATED_PATHS = frozenset({"/health", "/healthz", "/readyz"})
 
 
 # A URL secret ends up in a path segment, so keep it to characters that never

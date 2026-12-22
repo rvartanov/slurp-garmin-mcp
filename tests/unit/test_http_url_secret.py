@@ -67,6 +67,7 @@ def test_mcp_is_only_reachable_under_the_secret_path(http_env):
         with_secret = client.post(f"/{SECRET}/mcp", json={})
         probe = client.get("/healthz")
         ready = client.get("/readyz")
+        health = client.get("/health")
         hidden_probe = client.get(f"/{SECRET}/healthz")
 
     for response in (bare, wrong, prefix_only, root):
@@ -78,6 +79,7 @@ def test_mcp_is_only_reachable_under_the_secret_path(http_env):
     assert secret_alone.status_code == 404
     assert probe.status_code == 200 and probe.text == "ok"
     assert ready.status_code in (200, 503)
+    assert list(health.json()["checks"]) == ["garmin-login"]
     assert hidden_probe.status_code == 200
 
 

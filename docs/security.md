@@ -25,7 +25,7 @@ commit tokens, the environment file or secret files to a repository.
   front, `GARMIN_MCP_REQUIRE_AUTH=true`, and the bearer token rather than the
   URL secret whenever the client can send a header.
 
-Only the MCP endpoint, `/healthz` and `/readyz` need to be reachable; with
+Only the MCP endpoint, `/health`, `/healthz` and `/readyz` need to be reachable; with
 [OAuth](oauth.md) also `/.well-known/`, `/authorize`, `/token`, `/register`,
 `/revoke`, `/signin/` and `/assets/`. The
 [admin pages](admin.md) have an address of their own; keep it internal.
@@ -64,7 +64,7 @@ so:
 - Use a long random value: `openssl rand -hex 32`.
 
 Both are compared in constant time, and both can be combined. Neither applies
-to `/healthz` and `/readyz`, which only report "up" and "logged in".
+to `/health`, `/healthz` and `/readyz`, which only report "up" and "logged in".
 
 ## OAuth sign-in
 
