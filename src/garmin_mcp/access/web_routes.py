@@ -12,7 +12,7 @@ from garminconnect import (
     GarminConnectTooManyRequestsError,
 )
 from mcp.server.auth.provider import construct_redirect_uri
-from mcp.server.auth.routes import create_auth_routes
+from mcp.server.auth.routes import cors_middleware, create_auth_routes
 from mcp.server.auth.settings import ClientRegistrationOptions, RevocationOptions
 from pydantic import AnyHttpUrl
 from starlette.requests import Request
@@ -48,12 +48,20 @@ class _Silent:
         pass
 
 
+class AuthorizeCounter(RequestCounter):
+    MAX_FAILURES = 60
+
+
 class SignInLimiter(http_auth.FailedAuthLimiter):
     """Failed sign-ins per address and per Garmin account.
 
     Unlike a wrong token on the MCP endpoint, a throttled address or account
     is refused before the attempt: each one is a sign-in at Garmin.
+    When the proxy does not pass on the client address, everyone has the same
+    one; that is never blocked, or a stranger could lock everybody out.
     """
+
+    _SHARED = ("unknown", "127.0.0.1", "::1")
 
     def __init__(self):
         super().__init__()
@@ -61,8 +69,9 @@ class SignInLimiter(http_auth.FailedAuthLimiter):
 
     def blocked(self, scope, account: str | None) -> bool:
         now = self._clock()
-        started, count = self._failures.get(self._bucket(self._address(scope)), (now, 0))
-        if count >= self.MAX_FAILURES and now - started < self.WINDOW_SECONDS:
+        address = self._address(scope)
+        started, count = self._failures.get(self._bucket(address), (now, 0))
+        if address not in self._SHARED and count >= self.MAX_FAILURES and now - started < self.WINDOW_SECONDS:
             return True
         return account is not None and self._accounts.count(account) >= _AccountFailures.LIMIT
 
@@ -106,6 +115,7 @@ class SignInWeb:
         self._is_cn = is_cn
         self._limiter = SignInLimiter()
         self._registrations = RequestCounter()
+        self._authorizations = AuthorizeCounter()
         self._logins = anyio.CapacityLimiter(GARMIN_LOGINS)
         self._cookie = ("__Host-" if settings.secure else "") + "slurp-signin"
 
@@ -149,20 +159,28 @@ class SignInWeb:
 
         def metadata(document: dict):
             async def answer(_request: Request) -> Response:
-                return JSONResponse(document, headers={"Access-Control-Allow-Origin": "*"})
+                return JSONResponse(document)
 
-            return answer
+            return cors_middleware(answer, ["GET", "OPTIONS"])
 
         async def asset(request: Request) -> Response:
             return pages.asset(request.path_params["name"])
 
         return [
-            Route(gate.SERVER_METADATA_PATH, metadata(server), methods=["GET"]),
-            Route(gate.RESOURCE_METADATA_PATH, metadata(resource), methods=["GET"]),
-            Route(
-                gate.RESOURCE_METADATA_PATH + gate.MCP_PATH, metadata(resource), methods=["GET"]
+            Route(gate.SERVER_METADATA_PATH, metadata(server), methods=["GET", "OPTIONS"]),
+            *(
+                Route(path, metadata(resource), methods=["GET", "OPTIONS"])
+                for path in (
+                    gate.RESOURCE_METADATA_PATH,
+                    gate.RESOURCE_METADATA_PATH + gate.MCP_PATH,
+                )
             ),
-            Route("/authorize", _AddIssuer(sdk["/authorize"].app, url), methods=["GET", "POST"]),
+            # GET only, with a bounded query: what it holds stays in memory.
+            Route(
+                "/authorize",
+                _Counted(_AddIssuer(sdk["/authorize"].app, url), self._authorizations, "GET"),
+                methods=["GET"],
+            ),
             sdk["/token"],
             sdk["/revoke"],
             Route(
@@ -180,7 +198,10 @@ class SignInWeb:
         pending = self._provider.pending(request.path_params["id"])
         if pending is None:
             return self._gone(request)
-        if request.method in ("GET", "HEAD"):
+        if request.method == "HEAD":
+            # A link checker must not become the browser this page belongs to.
+            return Response(headers={"Cache-Control": "no-store"})
+        if request.method == "GET":
             return self._open(request, pending)
         # The form came from this server's own page, in the browser that
         # opened it. A proxy may strip Origin, so Sec-Fetch-Site counts.
@@ -269,9 +290,11 @@ class SignInWeb:
         wants_write = form.get("access") == "write" and pending.offers_write
         account = self._store.email_key(email) if email else None
 
-        def refuse(error: str, status: int = 400, count: bool = True) -> Response:
+        def refuse(
+            error: str, status: int = 400, count: bool = True, against: str | None = account
+        ) -> Response:
             if count:
-                self._limiter.failed(request.scope, account)
+                self._limiter.failed(request.scope, against)
                 self._store.log("refused", error.removeprefix("error_"))
             return self._show(request, pending, error, status, email=email, write=wants_write)
 
@@ -319,10 +342,10 @@ class SignInWeb:
         except GarminConnectAuthenticationError:
             return refuse("error_login")
         except GarminConnectTooManyRequestsError:
-            return refuse("error_busy", 503, count=False)
+            return refuse("error_busy", 503, against=None)
         except Exception as exc:  # noqa: BLE001 - any library or network error
             self._store.log("garmin_error", type(exc).__name__)
-            return refuse("error_garmin", 502, count=False)
+            return refuse("error_garmin", 502, against=None)
         if status == "needs_mfa":
             pending.garmin, pending.mfa_state, pending.mfa_tries = garmin, state, 0
             return self._show(request, pending)
@@ -364,6 +387,10 @@ class SignInWeb:
             return str(value)
 
         pending.garmin = pending.mfa_state = None
+        if not garmin.client.di_token:
+            # Garmin gave a short web session only; it cannot be kept.
+            self._store.log("garmin_error", "no lasting session")
+            return self._show(request, pending, "error_garmin", 502)
         try:
             profile = await anyio.to_thread.run_sync(profile_id, limiter=self._logins)
         except Exception as exc:  # noqa: BLE001
@@ -376,8 +403,7 @@ class SignInWeb:
             self._limiter.failed(request.scope, None)
             self._store.log("refused", "not admitted")
             return self._show(request, pending, "error_invitation", 400)
-        self._store.save_session(person["id"], garmin.client.dumps())
-        self._people.forget(person["id"])
+        self._people.signed_in(person["id"], garmin.client.dumps())
         self._store.log("signed_in", person["label"])
         return self._finish(
             pending, person["id"], pending.wants_write and bool(person["can_write"])
@@ -407,14 +433,20 @@ class SignInWeb:
 
 
 class _Counted:
-    """Registration is open to strangers, so it is limited per address."""
+    """Open to strangers, so limited in number per address and in size."""
 
-    def __init__(self, app, counter: RequestCounter):
+    MAX_QUERY_BYTES = 8 * 1024
+
+    def __init__(self, app, counter: RequestCounter, method: str = "POST"):
         self._app = app
         self._counter = counter
+        self._method = method
 
     async def __call__(self, scope, receive, send):
-        if scope["method"] == "POST":
+        if len(scope["query_string"]) > self.MAX_QUERY_BYTES:
+            await Response(status_code=414)(scope, receive, send)
+            return
+        if scope["method"] == self._method:
             retry_after = self._counter.record_failure(scope, "")
             if retry_after is not None:
                 await http_auth._too_many_failures(retry_after)(scope, receive, send)

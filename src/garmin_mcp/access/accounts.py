@@ -8,6 +8,7 @@ client: a request that lost its grant fails instead of using somebody's data.
 
 import threading
 import time
+from collections import Counter
 from contextvars import ContextVar
 
 from garminconnect import Garmin, GarminConnectAuthenticationError
@@ -39,13 +40,13 @@ def foreign_person() -> str | None:
     return None if grant is None or grant.person_id == SERVER_PERSON else grant.person_id
 
 
-def save_on_refresh(garmin: Garmin, store: Store, person_id: str) -> None:
+def save_on_refresh(garmin: Garmin, save) -> None:
     """Store the Garmin session encrypted instead of as a plain token file.
 
     The library calls ``client.dump(client._tokenstore_path)`` after every
     token refresh; both are replaced on this one instance.
     """
-    garmin.client.dump = lambda _path: store.save_session(person_id, garmin.client.dumps())
+    garmin.client.dump = lambda _path: save(garmin.client.dumps())
     garmin.client._tokenstore_path = "encrypted"
 
 
@@ -61,6 +62,8 @@ class People:
         self._is_cn = is_cn
         self._lock = threading.Lock()
         self._clients = {SERVER_PERSON: (server_client, 0.0)}
+        # Goes up at each sign-in: an older client no longer saves its session.
+        self._sign_ins: Counter[str] = Counter()
 
     def client(self, person_id: str):
         with self._lock:
@@ -79,22 +82,35 @@ class People:
             self._clients[person_id] = (client, time.monotonic())
             return client
 
-    def forget(self, person_id: str) -> None:
-        """Drop the client, so the next call loads the newly saved session."""
-        if person_id != SERVER_PERSON:
+    def signed_in(self, person_id: str, session: str) -> None:
+        """Save a new Garmin session; the next call uses it."""
+        with self._lock:
+            self._sign_ins[person_id] += 1
+            self._clients.pop(person_id, None)
+            self._store.save_session(person_id, session)
+
+    def _saver(self, person_id: str):
+        with self._lock:
+            mine = self._sign_ins[person_id]
+
+        def save(session: str) -> None:
             with self._lock:
-                self._clients.pop(person_id, None)
+                if self._sign_ins[person_id] == mine:
+                    self._store.save_session(person_id, session)
+
+        return save
 
     def _login(self, person_id: str) -> Garmin:
         ended = RuntimeError(
             "The Garmin session of this connection has ended. Disconnect this server in "
             "your app and connect it again to sign in to Garmin."
         )
+        save = self._saver(person_id)
         session = self._store.load_session(person_id)
         if session is None:
             raise ended
         garmin = Garmin(is_cn=self._is_cn)
-        save_on_refresh(garmin, self._store, person_id)
+        save_on_refresh(garmin, save)
         try:
             garmin.login(session)
         except GarminConnectAuthenticationError as exc:

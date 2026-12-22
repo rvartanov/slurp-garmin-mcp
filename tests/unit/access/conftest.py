@@ -37,6 +37,7 @@ class FakeGarminClient:
 
     def __init__(self):
         self.profile = None
+        self.di_token = "x"
         self._tokenstore_path = None
 
     def login(self, email, password, return_on_mfa=False):
@@ -84,7 +85,9 @@ class Server:
     """The running app, and the steps a client and a person take."""
 
     def __init__(self, app, store_dir):
-        self.http = TestClient(app, base_url=URL, follow_redirects=False)
+        self.http = TestClient(
+            app, base_url=URL, follow_redirects=False, client=("203.0.113.5", 50000)
+        )
         self.store = Store(str(store_dir), KEY)
 
     def new_browser(self):

@@ -55,7 +55,8 @@ CREATE TABLE IF NOT EXISTS invitation (
 CREATE TABLE IF NOT EXISTS client (
     id TEXT PRIMARY KEY,
     metadata TEXT NOT NULL,
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    connected INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS access_grant (
     id TEXT PRIMARY KEY,
@@ -75,7 +76,8 @@ CREATE TABLE IF NOT EXISTS token (
     kind TEXT NOT NULL CHECK (kind IN ('access', 'refresh')),
     resource TEXT NOT NULL,
     expires_at INTEGER NOT NULL,
-    used_at INTEGER
+    used_at INTEGER,
+    parent TEXT
 );
 CREATE INDEX IF NOT EXISTS token_grant ON token(grant_id);
 CREATE TABLE IF NOT EXISTS event (
@@ -268,8 +270,9 @@ class Store:
             return False
         with self._write() as db:
             gone = db.execute("DELETE FROM person WHERE id = ?", (person_id,)).rowcount == 1
-        if gone:
-            shutil.rmtree(self.person_dir(person_id), ignore_errors=True)
+        if gone and os.path.isdir(self.person_dir(person_id)):
+            # Raises when files stay behind: whoever removes a person must know.
+            shutil.rmtree(self.person_dir(person_id))
         return gone
 
     def person_dir(self, person_id: str) -> str:
@@ -283,8 +286,9 @@ class Store:
         sealed = nonce + AESGCM(self._sealing_key).encrypt(
             nonce, session.encode("utf-8"), person_id.encode("utf-8")
         )
-        with self._lock:
-            # A refresh that was under way must not bring a removed person back.
+        with self._write():
+            # In a transaction, so a removal by another process comes before or
+            # after. A refresh under way must not bring a removed person back.
             if self.person(person_id) is None:
                 return
             directory = self.person_dir(person_id)
@@ -371,23 +375,23 @@ class Store:
         """Derived, so there is no list of client secrets to steal."""
         return hmac.new(self._client_key, client_id.encode(), "sha256").hexdigest()
 
-    def add_client(self, client_id: str, metadata: dict) -> bool:
-        """False when too many registrations are waiting to be used."""
+    def add_client(self, client_id: str, metadata: dict) -> None:
+        """Registrations that never led to a connection make room for new ones.
+
+        One that did stays, also after a revocation: apps keep their client id
+        and use it to connect again.
+        """
         now = self.now()
-        unused = "id NOT IN (SELECT client_id FROM access_grant WHERE client_id IS NOT NULL)"
         with self._write() as db:
             db.execute(
-                f"DELETE FROM client WHERE created_at < ? AND {unused}",
-                (now - UNUSED_CLIENT_SECONDS,),
+                "DELETE FROM client WHERE connected = 0 AND (created_at < ? OR id IN ("
+                "SELECT id FROM client WHERE connected = 0 ORDER BY rowid DESC LIMIT -1 OFFSET ?))",
+                (now - UNUSED_CLIENT_SECONDS, MAX_UNUSED_CLIENTS - 1),
             )
-            waiting = db.execute(f"SELECT COUNT(*) FROM client WHERE {unused}").fetchone()[0]
-            if waiting >= MAX_UNUSED_CLIENTS:
-                return False
             db.execute(
                 "INSERT INTO client (id, metadata, created_at) VALUES (?, ?, ?)",
                 (client_id, json.dumps(metadata), now),
             )
-        return True
 
     def client(self, client_id: str) -> dict | None:
         row = self._one("SELECT metadata FROM client WHERE id = ?", client_id)
@@ -406,19 +410,22 @@ class Store:
                 "created_at) VALUES (?, 'oauth', ?, ?, ?, ?, ?)",
                 (grant_id, person_id, client_id, label, can_write, self.now()),
             )
+            db.execute("UPDATE client SET connected = 1 WHERE id = ?", (client_id,))
             access, refresh = self._issue(db, grant_id, resource)
         return grant_id, access, refresh
 
-    def _issue(self, db, grant_id: str, resource: str) -> tuple[str, str]:
+    def _issue(
+        self, db, grant_id: str, resource: str, parent: str | None = None
+    ) -> tuple[str, str]:
         now = self.now()
         db.execute("DELETE FROM token WHERE expires_at < ?", (now,))
         issued = []
         for kind, seconds in (("access", ACCESS_TOKEN_SECONDS), ("refresh", REFRESH_TOKEN_SECONDS)):
             value = secrets.token_urlsafe(32)
             db.execute(
-                "INSERT INTO token (hash, grant_id, kind, resource, expires_at) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (_hash(value), grant_id, kind, resource, now + seconds),
+                "INSERT INTO token (hash, grant_id, kind, resource, expires_at, parent) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (_hash(value), grant_id, kind, resource, now + seconds, parent),
             )
             issued.append(value)
         return issued[0], issued[1]
@@ -441,6 +448,8 @@ class Store:
         A token that was already swapped is either a client repeating itself
         (allowed for a short while) or a stolen copy: then the whole
         connection ends, because it is unknown which of the two is genuine.
+        The same when two answers to one token are both used further on: a
+        client that repeated itself goes on with only one of them.
         """
         now = self.now()
         reused = False
@@ -452,13 +461,19 @@ class Store:
             ).fetchone()
             if row is None:
                 return None
-            if row["used_at"] is None:
-                db.execute("UPDATE token SET used_at = ? WHERE hash = ?", (now, row["hash"]))
-            elif now - row["used_at"] > REFRESH_GRACE_SECONDS:
+            forked = db.execute(
+                "SELECT 1 FROM token WHERE grant_id = ? AND kind = 'refresh' AND parent = ? "
+                "AND hash != ? AND used_at IS NOT NULL",
+                (row["grant_id"], row["parent"], row["hash"]),
+            ).fetchone()
+            late = row["used_at"] is not None and now - row["used_at"] > REFRESH_GRACE_SECONDS
+            if forked or late:
                 db.execute("DELETE FROM access_grant WHERE id = ?", (row["grant_id"],))
                 reused = True
+            elif row["used_at"] is None:
+                db.execute("UPDATE token SET used_at = ? WHERE hash = ?", (now, row["hash"]))
             if not reused:
-                return self._issue(db, row["grant_id"], resource)
+                return self._issue(db, row["grant_id"], resource, row["hash"])
         self.log("token_reused", "a used refresh token came back; the connection was ended")
         return None
 

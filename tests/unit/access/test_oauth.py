@@ -4,6 +4,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+from garmin_mcp.access import accounts, provider, store
 from tests.unit.access.conftest import ACCOUNTS, CALLBACK, URL, FakeGarminClient, code_of
 
 
@@ -308,7 +309,7 @@ def test_failed_sign_ins_are_throttled(server, auth_log):
     _, path = server.open_page()
     blocked = server.submit(path, email="ben@example.test", password="ben-password")
     assert blocked.status_code == 429
-    assert "HTTP auth failed from unknown: wrong sign-in" in auth_log.text
+    assert "HTTP auth failed from 203.0.113.5: wrong sign-in" in auth_log.text
     # Connected apps are not affected.
     assert server.http.get("/healthz").status_code == 200
 
@@ -358,3 +359,116 @@ def test_nothing_secret_is_stored_or_logged(server, tmp_path, capsys, caplog):
     assert b"anna@example.test" not in logged + events
     for path in (tmp_path / "access").rglob("*"):
         assert path.stat().st_mode & 0o077 == 0, path
+
+
+def test_a_flood_of_sign_ins_keeps_nobody_out(server, monkeypatch):
+    monkeypatch.setattr(provider, "MAX_PENDING", 3)
+    _, invitation = server.store.create_invitation("x", True, person_id="server")
+    client_id, path = server.open_page()
+    for _ in range(5):
+        assert "/signin/" in server.start(client_id=client_id)[1].headers["location"]
+    assert server.token(client_id, code_of(server.submit(path, invitation=invitation))).is_success
+
+
+def test_start_of_a_sign_in_is_limited_in_size_and_number(server):
+    client_id, _ = server.start()
+    assert server.start(client_id=client_id, state="x" * 9000)[1].status_code == 414
+    statuses = [server.start(client_id=client_id)[1].status_code for _ in range(60)]
+    assert statuses == [302] * 59 + [429]
+
+
+def test_registration_keeps_only_what_it_needs(server):
+    assert server.register(scope="admin " * 50 + "garmin:read").json()["scope"] == "garmin:read"
+    assert server.register(redirect_uris=[CALLBACK + "?" + "x" * 2000]).status_code == 400
+    assert server.register(grant_types=["authorization_code"] * 2000).status_code == 400
+
+
+def test_registration_survives_a_revocation_but_unused_ones_make_room(server, monkeypatch):
+    monkeypatch.setattr(store, "MAX_UNUSED_CLIENTS", 2)
+    connected = server.connect()["client_id"]
+    server.store.revoke(server.store.grants()[0]["id"])
+    unused = [server.register().json()["client_id"] for _ in range(3)]
+    assert server.store.client(connected)
+    assert [bool(server.store.client(c)) for c in unused] == [False, True, True]
+    with server.store._write() as db:
+        db.execute("UPDATE client SET created_at = 0")
+    server.register()
+    assert server.store.client(connected) and not server.store.client(unused[2])
+
+
+def test_two_answers_to_one_refresh_token_cannot_both_go_on(server):
+    tokens = server.connect()
+    one = server.refresh(tokens["client_id"], tokens["refresh_token"]).json()
+    two = server.refresh(tokens["client_id"], tokens["refresh_token"]).json()
+    going_on = server.refresh(tokens["client_id"], two["refresh_token"])
+    assert going_on.status_code == 200
+    assert server.refresh(tokens["client_id"], one["refresh_token"]).status_code == 400
+    assert server.rpc("tools/list", token=going_on.json()["access_token"]).status_code == 401
+
+
+def test_link_checker_does_not_claim_the_page(server):
+    _, answer = server.start()
+    path = urlsplit(answer.headers["location"]).path
+    assert "set-cookie" not in server.http.head(path).headers
+    server.new_browser()
+    assert server.http.get(path).status_code == 200
+
+
+def test_garmin_trouble_counts_against_the_address_only(server, monkeypatch):
+    server.connect()
+    monkeypatch.setattr(FakeGarminClient, "login", _garmin_is_down)
+    statuses = []
+    for _ in range(11):
+        _, path = server.open_page()
+        statuses.append(server.submit(path, email="anna@example.test", password="x").status_code)
+    assert statuses == [502] * 10 + [429]
+
+
+def _garmin_is_down(*_args, **_kwargs):
+    raise ConnectionError
+
+
+def test_unknown_client_address_locks_nobody_out(server):
+    server.http._transport.client = ("127.0.0.1", 50000)
+    for _ in range(11):
+        _, path = server.open_page()
+        assert server.submit(path, invitation="AAAAA").status_code == 400
+
+
+def test_short_web_session_is_refused_and_keeps_the_invitation(server, monkeypatch):
+    _, invitation = server.store.create_invitation("Anna", True)
+    monkeypatch.setattr(FakeGarminClient, "dumps", lambda _self: "{}")
+    init = FakeGarminClient.__init__
+    monkeypatch.setattr(
+        FakeGarminClient, "__init__", lambda self: (init(self), setattr(self, "di_token", None))[0]
+    )
+    _, path = server.open_page()
+    answer = server.submit(
+        path, invitation=invitation, email="anna@example.test", password="anna-password"
+    )
+    assert answer.status_code == 502
+    assert len(server.store.open_invitations()) == 1
+
+
+def test_browser_clients_may_read_the_metadata(server):
+    preflight = server.http.options(
+        "/.well-known/oauth-authorization-server",
+        headers={
+            "Origin": "https://inspector.example.test",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "MCP-Protocol-Version",
+        },
+    )
+    assert preflight.status_code == 200
+
+
+def test_an_older_garmin_client_does_not_overwrite_a_new_sign_in(server):
+    server.connect("anna@example.test")
+    anna = next(p["id"] for p in server.store.people() if p["id"] != "server")
+    people = accounts.People(server.store, None, None)
+    late = people._saver(anna)
+    people.signed_in(anna, "new")
+    late("old")
+    assert server.store.load_session(anna) == "new"
+    people._saver(anna)("newer")
+    assert server.store.load_session(anna) == "newer"

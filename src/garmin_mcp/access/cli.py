@@ -123,7 +123,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "revoke":
             done = store.revoke(args.id) or store.withdraw_invitation(args.id)
         else:
-            done = store.remove_person(person)
+            try:
+                done = store.remove_person(person)
+            except OSError as exc:
+                print(f"All access has ended, but files stayed behind: {exc}", file=sys.stderr)
+                return 1
         if not done:
             print("Nothing changed: not found, or it cannot be removed.", file=sys.stderr)
             return 1

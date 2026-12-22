@@ -110,7 +110,7 @@ def test_refreshed_garmin_tokens_are_stored_encrypted(server):
     anna = next(p["id"] for p in server.store.people() if p["id"] != "server")
     garmin = FakeGarmin()
     garmin.client.profile = 999
-    accounts.save_on_refresh(garmin, server.store, anna)
+    accounts.save_on_refresh(garmin, lambda s: server.store.save_session(anna, s))
     garmin.client.dump(garmin.client._tokenstore_path)
     assert json.loads(server.store.load_session(anna))["profile"] == 999
 
@@ -218,7 +218,7 @@ def test_library_saves_a_refreshed_token_through_our_store(tmp_path):
     store = Store(str(tmp_path), KEY)
     person = store.admit("1", "a@example.test", None, True)["id"]
     garmin = Garmin()
-    accounts.save_on_refresh(garmin, store, person)
+    accounts.save_on_refresh(garmin, lambda s: store.save_session(person, s))
     garmin.client.loads(json.dumps({"di_token": "t", "di_refresh_token": "r", "di_client_id": "c"}))
     garmin.client._persist_tokens()
     assert json.loads(store.load_session(person))["di_refresh_token"] == "r"

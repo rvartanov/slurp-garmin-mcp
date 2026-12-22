@@ -4,6 +4,7 @@ The MCP SDK's handlers do the protocol checks (PKCE, redirect address, client
 authentication); this module decides and stores.
 """
 
+import json
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -32,6 +33,8 @@ SCOPES = (READ_SCOPE, WRITE_SCOPE, "offline_access")
 CODE_SECONDS = 60
 SIGN_IN_SECONDS = 900
 MAX_PENDING = 500
+MAX_REDIRECT_URI = 2000
+MAX_CLIENT_METADATA = 16 * 1024
 
 
 @dataclass
@@ -100,7 +103,7 @@ class Provider:
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
         uris = [str(uri) for uri in client_info.redirect_uris or []]
-        if not uris or len(uris) > 10:
+        if not uris or len(uris) > 10 or any(len(uri) > MAX_REDIRECT_URI for uri in uris):
             raise RegistrationError("invalid_redirect_uri", "Register 1 to 10 redirect addresses.")
         if not all(self._redirect_allowed(uri) for uri in uris):
             raise RegistrationError(
@@ -116,6 +119,8 @@ class Provider:
             raise RegistrationError("invalid_client_metadata", "Unsupported client authentication.")
         name = "".join(ch for ch in client_info.client_name or "" if ch.isprintable()).strip()
         client_info.client_name = name[:80] or None
+        asked = (client_info.scope or "").split()
+        client_info.scope = " ".join(s for s in SCOPES if s in asked) or " ".join(SCOPES)
         # The SDK sends client_info to the client after this call.
         if client_info.client_secret is not None:
             client_info.client_secret = self._store.client_secret(client_info.client_id)
@@ -128,10 +133,9 @@ class Provider:
             "response_types": client_info.response_types,
             "scope": client_info.scope,
         }
-        if not self._store.add_client(client_info.client_id, kept):
-            raise RegistrationError(
-                "invalid_client_metadata", "Too many new registrations. Try again tomorrow."
-            )
+        if len(json.dumps(kept)) > MAX_CLIENT_METADATA:
+            raise RegistrationError("invalid_client_metadata", "Too much metadata.")
+        self._store.add_client(client_info.client_id, kept)
 
     async def get_client(self, client_id: str) -> OAuthClientInformationFull | None:
         metadata = self._store.client(client_id)
@@ -166,7 +170,12 @@ class Provider:
             params.scopes = client.scope.split()
         self._sweep()
         if len(self._pending) >= MAX_PENDING:
-            raise AuthorizeError("temporarily_unavailable", "Too many sign-ins at once.")
+            # Make room instead of refusing, or a stranger could keep everyone
+            # out: first a page nobody opened, then the oldest one.
+            idle = [p for p in self._pending.values() if not p.busy]
+            if not idle:
+                raise AuthorizeError("temporarily_unavailable", "Too many sign-ins at once.")
+            self.drop(next((p for p in idle if p.browser is None), idle[0]))
         pending = PendingSignIn(
             id=secrets.token_urlsafe(32),
             client_id=client.client_id or "",

@@ -93,6 +93,11 @@ sudo systemd-run --pipe --wait --uid=garmin-mcp -p EnvironmentFile=/etc/slurp-ga
 
 ## Limits
 
+- The sign-in limits count per client address. The proxy must pass it on in
+  `X-Forwarded-For`, and when it does not connect over loopback its address
+  belongs in `FORWARDED_ALLOW_IPS` ([security.md](security.md)).
+  Never set that to `*`: visitors could then make up their address. Without a
+  client address only the limit per Garmin account applies.
 - One server process: sign-ins under way live in memory. A restart ends them;
   connected clients notice nothing.
 - `GARMIN_TZ` and the tool profile are the same for everyone.
