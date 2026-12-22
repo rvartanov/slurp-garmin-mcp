@@ -203,7 +203,7 @@ def register_tools(app):
         and {"eventCustomization": {"isPrimaryEvent": true}}.
 
         Args:
-            name: Event name, e.g. "Rotterdam Marathon"
+            name: Event name, e.g. "City Marathon"
             date: Event date in YYYY-MM-DD format; Garmin accepts at most one
                 year ahead
             event_type: Garmin event type, e.g. running, trail_running, cycling,
@@ -242,7 +242,7 @@ def register_tools(app):
         get_calendar_event first to see the field names.
 
         Examples of changes:
-          {"eventName": "Rotterdam Marathon"}
+          {"eventName": "City Marathon"}
           {"eventCustomization": {"customGoal": {"value": 12600, "unit": "second", "unitType": "time"}}}
           {"eventCustomization": {"isPrimaryEvent": true}}   (make it the primary race)
 

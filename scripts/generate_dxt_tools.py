@@ -2,7 +2,7 @@
 """Regenerate dxt/manifest.json's "tools" array from the actual registered tools.
 
 The manifest's tools list is for Desktop Extension UIs to display; it drifted
-to 8 hand-picked entries while the server grew to ~150 tools (#340). This
+to 8 hand-picked entries while the server grew (#340). This
 builds the same FastMCP app main() builds (same module list and order, no
 tool filter), against a mocked Garmin client, and writes every tool's name
 and first docstring line into the manifest.

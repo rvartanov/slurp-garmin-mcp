@@ -4,7 +4,7 @@
 
 Garmin's activity-details endpoint (`/activity-service/activity/{id}`) can
 return **403 Forbidden** even when the same activity is visible in list tools.
-`get_training_effect` now falls back to activity list search, which still
+`get_training_effect` then falls back to activity list search, which still
 includes aerobic/anaerobic training effect for recent activities.
 
 If the activity is older than the recent-search window, list the activity with
@@ -16,8 +16,8 @@ directly.
 Garmin's goal-service only returns goals created in Connect's current Goals UI
 (named distance/time targets such as a monthly cycling goal) when the request
 sends `Sec-Fetch-Site: same-origin` and uses a 1-based `start`. With
-`start=0`, it returns an empty list. python-garminconnect's `get_goals()` does not do both
-(through 0.3.16), so `get_goals` here calls `/goal-service/goal/goals`
+`start=0`, it returns an empty list. python-garminconnect's `get_goals()` does not do both,
+so `get_goals` here calls `/goal-service/goal/goals`
 directly the way Connect's Goals page does, and uses the library call only as
 a fallback.
 

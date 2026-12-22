@@ -4,8 +4,8 @@
 
 An [MCP](https://modelcontextprotocol.io) server for Garmin Connect. It gives
 Claude and other MCP clients access to your activities, health data, training
-metrics, workouts, nutrition, gear and calendar: more than 150 tools, about a
-third of which can also change things.
+metrics, workouts, nutrition, gear and calendar: more than 200 tools.
+More than a third of them can also change things.
 
 It runs locally next to a desktop client, or as a service on a server
 (systemd or Docker) for claude.ai and other remote clients.
@@ -80,7 +80,7 @@ steps are in [docs/deployment.md](docs/deployment.md).
 | [Clients](docs/clients.md) | Claude.ai custom connector, Claude Desktop, Claude Code, Codex, opencode, others |
 | [Deployment](docs/deployment.md) | systemd, Docker, reverse proxy, Tailscale Funnel |
 | [Configuration](docs/configuration.md) | every environment variable; tool profiles and allow/deny lists |
-| [Security](docs/security.md) | tokens, bearer token, URL secret, hardening |
+| [Security](docs/security.md) | what to protect: tokens, bearer token, URL secret, hardening |
 | [OAuth sign-in](docs/oauth.md) | connect by address alone, invitations, rights per app |
 | [Admin pages](docs/admin.md) | status, connections, Garmin sign-in in the browser |
 | [Tools](docs/tools.md) | all tools, generated from the code |
@@ -94,10 +94,10 @@ steps are in [docs/deployment.md](docs/deployment.md).
 
 Slurp garmin-mcp is a fork of
 [Taxuspt/garmin_mcp](https://github.com/Taxuspt/garmin_mcp) by Alexandre
-Domingues and its contributors, who built the server and nearly all of its
-tools. This fork adds packaging as a standalone service (URL-secret mode,
-secret files, systemd and Docker deployment) and its own documentation; see
-[NOTICE](NOTICE) and the [changelog](CHANGELOG.md).
+Domingues and its contributors, who built the server and most of its tools.
+This fork adds a sign-in with rights per app, admin pages, packaging as a
+standalone service (systemd and Docker), more tools and its own documentation;
+see [NOTICE](NOTICE) and the [changelog](CHANGELOG.md).
 
 Garmin Connect access is provided by
 [python-garminconnect](https://github.com/cyberjunky/python-garminconnect) by

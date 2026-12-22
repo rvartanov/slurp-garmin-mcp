@@ -27,13 +27,27 @@ Slurp garmin-mcp registers **237 tools**; 93 of them change data (in Garmin Conn
 | [Activity analysis](#activity-analysis) | 5 |
 | [Calendar](#calendar) | 1 |
 | [Race events](#race-events) | 7 |
-| [Health (extended)](#health-(extended)) | 12 |
-| [Performance metrics (extended)](#performance-metrics-(extended)) | 6 |
-| [Training plans, calendar and courses (extended)](#training-plans,-calendar-and-courses-(extended)) | 14 |
-| [Activities (extended)](#activities-(extended)) | 8 |
-| [Workout library, body and gear (extended)](#workout-library,-body-and-gear-(extended)) | 14 |
-| [Achievements, goals, devices, profile, women's health and golf (extended)](#achievements,-goals,-devices,-profile,-womens-health-and-golf-(extended)) | 15 |
-| [Downloads (extended)](#downloads-(extended)) | 4 |
+| [Health (extended)](#health-extended) | 12 |
+| [Performance metrics (extended)](#performance-metrics-extended) | 6 |
+| [Training plans, calendar and courses (extended)](#training-plans-calendar-and-courses-extended) | 14 |
+| [Activities (extended)](#activities-extended) | 8 |
+| [Workout library, body and gear (extended)](#workout-library-body-and-gear-extended) | 14 |
+| [Achievements, goals, devices, profile, women's health and golf (extended)](#achievements-goals-devices-profile-womens-health-and-golf-extended) | 15 |
+| [Downloads (extended)](#downloads-extended) | 4 |
+
+## Profiles
+
+What each profile covers is in [configuration.md](configuration.md#profiles).
+
+| Profile | Tools |
+|---|---:|
+| `all` | 237 |
+| `minimal` | 20 |
+| `health` | 77 |
+| `activities` | 56 |
+| `workouts` | 52 |
+| `training` | 45 |
+| `nutrition` | 23 |
 
 ## Activities
 

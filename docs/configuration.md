@@ -85,7 +85,7 @@ public names instead of switching the check off:
 
 ## Tool Filtering
 
-This server registers 155 tools by default, which is a lot of context for an
+This server registers more than 200 tools by default, which is a lot of context for an
 LLM to carry in every session. You can expose only the tools you need with
 three optional environment variables:
 
@@ -102,14 +102,14 @@ stops the server at startup with the list of known profiles.
 
 ### Profiles
 
-| Profile | Tools | What it covers |
-|---|---:|---|
-| `minimal` | 20 | Recent activities with splits, daily stats, sleep, HRV, stress, body battery, training readiness and status |
-| `health` | 53 | Every health_wellness tool plus weight, body composition, blood pressure, hydration, women's health, fitness age, HRV and respiration trends |
-| `activities` | 41 | Activity list, detail, splits and edits; FIT analysis and power curve; gear; courses |
-| `workouts` | 26 | Workout library, upload, schedule and delete; the high-level builders; the calendar |
-| `training` | 38 | Training status, load, effect, VO2max, FTP, lactate threshold, endurance and hill scores, readiness, recovery time, personal records, race predictions, goals, badges |
-| `nutrition` | 23 | Food log, custom foods, daily nutrition settings, hydration, energy balance |
+| Profile | What it covers |
+|---|---|
+| `minimal` | Recent activities with splits, daily stats, sleep, HRV, stress, body battery, training readiness and status |
+| `health` | Every health_wellness tool plus weight, body composition, blood pressure, hydration, women's health, fitness age, HRV and respiration trends |
+| `activities` | Activity list, detail, splits and edits; FIT analysis and power curve; gear; courses |
+| `workouts` | Workout library, upload, schedule and delete; the high-level builders; the calendar |
+| `training` | Training status, load, effect, VO2max, FTP, lactate threshold, endurance and hill scores, readiness, recovery time, personal records, race predictions, goals, badges |
+| `nutrition` | Food log, custom foods, daily nutrition settings, hydration, energy balance |
 
 Every profile also includes the identity and unit tools (`get_full_name`, `get_heart_rate_zones`, `get_unit_system`, `get_user_profile`, `get_userprofile_settings`), so the
 client can label the numbers it gets back.
@@ -140,4 +140,5 @@ Example — hand-pick tools without a profile:
 }
 ```
 
-Which tool is in which profile is listed per tool in [tools.md](tools.md).
+[tools.md](tools.md#profiles) lists the size of each profile and, per tool, the profiles
+that include it.
