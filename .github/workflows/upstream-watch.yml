@@ -94,12 +94,14 @@ jobs:
       if: needs.test.outputs.result == 'ready'
       env:
         GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
         BUNDLE: ${{ runner.temp }}/sync/upstream-sync.bundle
       run: bash scripts/merge_upstream.sh publish
 
     - name: Report what is left
       env:
         GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
       run: |
         git checkout -q origin/main
         bash scripts/check_upstream.sh

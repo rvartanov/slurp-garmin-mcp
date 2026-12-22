@@ -6,11 +6,12 @@
 # It comments on the issue only when upstream has moved since the last run,
 # and closes it once everything is merged.
 #
-#   git fetch upstream main && scripts/check_upstream.sh            # needs gh + GH_TOKEN
+#   git fetch upstream main && scripts/check_upstream.sh            # needs gh, GH_TOKEN and GH_REPO
 #   DRY_RUN=1 scripts/check_upstream.sh                             # print, change nothing
 #
 # Environment: UPSTREAM_REF (default upstream/main), BASE_REF (default HEAD),
-# UPSTREAM_REPO (default Taxuspt/garmin_mcp), LABEL (default upstream-sync).
+# UPSTREAM_REPO (default Taxuspt/garmin_mcp), LABEL (default upstream-sync),
+# GH_REPO (this fork; default GITHUB_REPOSITORY).
 set -euo pipefail
 
 UPSTREAM_REF="${UPSTREAM_REF:-upstream/main}"
@@ -18,6 +19,15 @@ BASE_REF="${BASE_REF:-HEAD}"
 UPSTREAM_REPO="${UPSTREAM_REPO:-Taxuspt/garmin_mcp}"
 LABEL="${LABEL:-upstream-sync}"
 DRY_RUN="${DRY_RUN:-}"
+
+# gh prefers a remote named "upstream", so without this it would write to the original project.
+if [ -z "$DRY_RUN" ]; then
+    export GH_REPO="${GH_REPO:-${GITHUB_REPOSITORY:-}}"
+    if [ -z "$GH_REPO" ] || [ "${GH_REPO,,}" = "${UPSTREAM_REPO,,}" ]; then
+        echo "set GH_REPO to this fork (owner/name)" >&2
+        exit 2
+    fi
+fi
 
 upstream_head="$(git rev-parse --verify "${UPSTREAM_REF}^{commit}")"
 base_head="$(git rev-parse --verify "${BASE_REF}^{commit}")"

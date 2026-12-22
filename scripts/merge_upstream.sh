@@ -11,7 +11,7 @@
 #            written to the git bundle $BUNDLE.
 #   publish  Read the branch from $BUNDLE, check that it is the expected merge
 #            commit, push it and open (or update) a pull request. It runs no
-#            project code; it needs gh and GH_TOKEN.
+#            project code; it needs gh, GH_TOKEN and GH_REPO (this fork).
 #
 # Run from a checkout of main with the upstream remote fetched:
 #   git fetch upstream main && BUNDLE=/path/sync.bundle scripts/merge_upstream.sh prepare
@@ -33,6 +33,15 @@ BASE_BRANCH="${BASE_BRANCH:-main}"
 UPSTREAM_REPO="${UPSTREAM_REPO:-Taxuspt/garmin_mcp}"
 DRY_RUN="${DRY_RUN:-}"
 BUNDLE="${BUNDLE:-}"
+
+# gh prefers a remote named "upstream", so without this it would write to the original project.
+if [ -z "$DRY_RUN" ] && [ "$MODE" = publish ]; then
+    export GH_REPO="${GH_REPO:-${GITHUB_REPOSITORY:-}}"
+    if [ -z "$GH_REPO" ] || [ "${GH_REPO,,}" = "${UPSTREAM_REPO,,}" ]; then
+        echo "set GH_REPO to this fork (owner/name)" >&2
+        exit 2
+    fi
+fi
 
 out() {
     echo "$1"
