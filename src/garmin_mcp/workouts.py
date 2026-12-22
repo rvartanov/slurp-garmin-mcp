@@ -781,8 +781,9 @@ def _curate_workout_details(workout: dict) -> dict:
         details['segments'] = [_curate_workout_segment(seg) for seg in segments]
         details['segment_count'] = len(segments)
 
-    details.update(analyze_workout(workout)["totals"])
-    # Garmin estimated_distance_meters is independent of step distance totals.
+        details.update(analyze_workout(workout)["totals"])
+        # Garmin estimated_distance_meters is independent of step distance totals.
+
     return {k: v for k, v in details.items() if v is not None}
 
 

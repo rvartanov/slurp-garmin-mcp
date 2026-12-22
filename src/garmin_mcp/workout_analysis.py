@@ -50,8 +50,10 @@ def analyze_workout(workout, expected_distance_m=None):
                 continue
             last = step
             condition = block(step.get("endCondition"))
-            key = condition.get("conditionTypeKey") or {1: "lap.button", 2: "time", 3: "distance"}.get(condition.get("conditionTypeId"))
+            key = condition.get("conditionTypeKey") or {1: "lap.button", 2: "time", 3: "distance", 8: "fixed.rest"}.get(condition.get("conditionTypeId"))
             rest = block(step.get("stepType")).get("stepTypeId") == 5 or block(step.get("stepType")).get("stepTypeKey") == "rest"
+            if key == "fixed.rest":  # Garmin's own timed rest in pool workouts
+                key, rest = "time", True
             if key in ("time", "distance"):
                 value = number(step.get("endConditionValue"), p + ".endConditionValue")
                 if value is None:

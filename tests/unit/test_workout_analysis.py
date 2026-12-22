@@ -40,3 +40,20 @@ def test_invalid_iterations_and_segment_pool():
     result = analyze_workout(workout)
     assert not result["valid"]
     assert {x["code"] for x in result["issues"]} >= {"INVALID_ITERATIONS", "SEGMENT_POOL_LENGTH"}
+
+
+def test_fixed_rest_counts_as_timed_rest():
+    for condition in ({"conditionTypeKey": "fixed.rest"}, {"conditionTypeId": 8}):
+        workout = swim()
+        workout["workoutSegments"][0]["workoutSteps"][1]["workoutSteps"][1]["endCondition"] = condition
+        totals = analyze_workout(workout)["totals"]
+        assert totals["total_rest_s"] == 50
+        assert totals["open_ended_step_count"] == 0
+        assert totals["distance_complete"] is True
+
+
+def test_workout_details_without_steps_have_no_totals():
+    from garmin_mcp.workouts import _curate_workout_details
+
+    assert "total_distance_m" not in _curate_workout_details({"workoutId": 3})
+    assert _curate_workout_details(swim())["total_distance_m"] == 400

@@ -963,10 +963,10 @@ async def test_get_activity_fit_messages_device_summary_counts_reconnects(
     messages = [
         _make_creator_device_info(ts="2026-10-26T13:11:43"),
         _make_sensor_device_info("2026-10-26T13:11:43", 2, "antplus", 83951642, "heart_rate"),
-        _make_sensor_device_info("2026-10-26T13:12:02", 2, "bluetooth_low_energy", 3611680303, battery=59),
+        _make_sensor_device_info("2026-10-26T13:12:02", 2, "bluetooth_low_energy", 3000000001, battery=59),
         _make_sensor_device_info("2026-10-26T13:12:03", 9, "bluetooth_low_energy", 83951642, battery=59),
         _make_sensor_device_info("2026-10-26T13:27:23", 2, "antplus", None, "heart_rate"),
-        _make_sensor_device_info("2026-10-26T13:27:28", 2, "bluetooth_low_energy", 3611680303, battery=58),
+        _make_sensor_device_info("2026-10-26T13:27:28", 2, "bluetooth_low_energy", 3000000001, battery=58),
         *_make_run_records(),
         _make_creator_device_info(ts="2026-10-26T13:50:50"),
         _make_sensor_device_info("2026-10-26T13:50:50", 9, "bluetooth_low_energy", 83951642, battery=58),
@@ -983,14 +983,14 @@ async def test_get_activity_fit_messages_device_summary_counts_reconnects(
     }
     assert set(sensors) == {
         (83951642, "antplus"),
-        (3611680303, "bluetooth_low_energy"),
+        (3000000001, "bluetooth_low_energy"),
         (83951642, "bluetooth_low_energy"),
     }
     ant = sensors[(83951642, "antplus")]
     # The serial-less announcement inherits the channel's serial.
     assert ant["connects"] == 2 and ant["reconnects"] == 1
     assert ant["present_at_end"] is False
-    strap = sensors[(3611680303, "bluetooth_low_energy")]
+    strap = sensors[(3000000001, "bluetooth_low_energy")]
     assert strap["product_name"] == "HRM 600"
     assert strap["reconnects"] == 1
     assert strap["battery_level_first"] == 59
@@ -1027,13 +1027,13 @@ async def test_get_activity_fit_messages_device_summary_merges_sensor_streams(
     # Shaped like 2026-11-01 with wrist heart rate off (fenix 8 fw 24.14).
     messages = [
         _make_creator_device_info(software_version=24.14, ts="2026-11-01T17:23:58"),
-        _make_sensor_device_info("2026-11-01T17:23:58", 4, "bluetooth_low_energy", 3611680303, battery=79),
-        _make_sensor_device_info("2026-11-01T17:23:59", 4, "bluetooth_low_energy", 3611680303, battery=79),
+        _make_sensor_device_info("2026-11-01T17:23:58", 4, "bluetooth_low_energy", 3000000001, battery=79),
+        _make_sensor_device_info("2026-11-01T17:23:59", 4, "bluetooth_low_energy", 3000000001, battery=79),
         _make_sensor_device_info("2026-11-01T17:24:02", 4, "bluetooth_low_energy", 0x40000000, battery=79),
-        _make_sensor_device_info("2026-11-01T17:24:03", 4, "bluetooth_low_energy", 3611680303, battery=79),
+        _make_sensor_device_info("2026-11-01T17:24:03", 4, "bluetooth_low_energy", 3000000001, battery=79),
         _make_sensor_device_info("2026-11-01T17:26:00", 4, "bluetooth_low_energy", 0xE0000000, battery=79),
         _make_creator_device_info(software_version=24.14, ts="2026-11-01T17:28:59"),
-        _make_sensor_device_info("2026-11-01T17:28:59", 4, "bluetooth_low_energy", 3611680303, battery=79),
+        _make_sensor_device_info("2026-11-01T17:28:59", 4, "bluetooth_low_energy", 3000000001, battery=79),
         # US Eastern changed to EST (-05:00) at 2026-11-01 06:00 UTC.
         _make_generic_fit_message("activity", [
             (253, "timestamp", datetime.datetime(2026, 11, 1, 17, 28, 59), None),
@@ -1048,7 +1048,7 @@ async def test_get_activity_fit_messages_device_summary_merges_sensor_streams(
     data = json.loads(text)
     assert len(data["sensors"]) == 1
     strap = data["sensors"][0]
-    assert strap["serial_number"] == 3611680303
+    assert strap["serial_number"] == 3000000001
     # 17:23:58 to 17:24:03 is one stream; 17:26:00 is a second connect.
     assert strap["connects"] == 2 and strap["reconnects"] == 1
     assert strap["present_at_end"] is True
