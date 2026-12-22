@@ -91,11 +91,11 @@ untouched.
 ### Step 1: Authenticate each account into its own directory
 
 ```bash
-garmin-mcp-auth --token-path ~/.garminconnect-alice
-garmin-mcp-auth --token-path ~/.garminconnect-bob
+garmin-mcp-auth --token-path ~/.garminconnect-first
+garmin-mcp-auth --token-path ~/.garminconnect-second
 ```
 
-`--token-path` also accepts `$GARMINTOKENS`, so `GARMINTOKENS=~/.garminconnect-alice garmin-mcp-auth`
+`--token-path` also accepts `$GARMINTOKENS`, so `GARMINTOKENS=~/.garminconnect-first garmin-mcp-auth`
 is equivalent.
 
 ### Step 2: Declare one server per account
@@ -103,18 +103,18 @@ is equivalent.
 ```json
 {
   "mcpServers": {
-    "garmin-alice": {
+    "garmin-first": {
       "command": "uvx",
       "args": ["--python", "3.12", "--from", "git+https://github.com/rvartanov/slurp-garmin-mcp", "garmin-mcp"],
       "env": {
-        "GARMINTOKENS": "${HOME}/.garminconnect-alice"
+        "GARMINTOKENS": "${HOME}/.garminconnect-first"
       }
     },
-    "garmin-bob": {
+    "garmin-second": {
       "command": "uvx",
       "args": ["--python", "3.12", "--from", "git+https://github.com/rvartanov/slurp-garmin-mcp", "garmin-mcp"],
       "env": {
-        "GARMINTOKENS": "${HOME}/.garminconnect-bob"
+        "GARMINTOKENS": "${HOME}/.garminconnect-second"
       }
     }
   }
@@ -125,7 +125,7 @@ Each server logs the directory it authenticates from on startup, so you can
 confirm the wiring:
 
 ```
-Trying to login to Garmin Connect using token data from directory '/home/you/.garminconnect-alice'...
+Trying to login to Garmin Connect using token data from directory '/home/you/.garminconnect-first'...
 ```
 
 ### Notes
@@ -144,7 +144,7 @@ Trying to login to Garmin Connect using token data from directory '/home/you/.ga
 
   ```json
   "env": {
-    "GARMINTOKENS": "${HOME}/.garminconnect-bob",
+    "GARMINTOKENS": "${HOME}/.garminconnect-second",
     "GARMIN_ENABLED_TOOLS": "get_activities,get_activities_by_date,get_activity,get_activity_splits"
   }
   ```

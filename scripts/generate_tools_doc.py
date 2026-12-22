@@ -145,8 +145,15 @@ def render() -> str:
     ]
     for module, tools in sections:
         title = MODULE_TITLES.get(module, module)
-        anchor = title.lower().replace("'", "").replace(" ", "-")
+        anchor = re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-")
         lines.append(f"| [{title}](#{anchor}) | {len(tools)} |")
+    lines += [
+        "", "## Profiles", "",
+        "What each profile covers is in [configuration.md](configuration.md#profiles).", "",
+        "| Profile | Tools |", "|---|---:|",
+    ]
+    for profile, names in TOOL_PROFILES.items():
+        lines.append(f"| `{profile}` | {total if names is None else len(names)} |")
     for module, tools in sections:
         lines += ["", f"## {MODULE_TITLES.get(module, module)}", "",
                   f"Module `garmin_mcp.{module}`.", "",

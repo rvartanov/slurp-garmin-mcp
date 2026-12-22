@@ -2,8 +2,7 @@
 
 The approved artwork of Slurp. Use these files; never draw a new logo.
 
-A glass with a straw, and a heartbeat as the drink: Slurp drinks your Garmin data. Chosen by
-the maintainer on 22-12-2026 from three proposals. It follows the vector style of the MegaVibe
+A glass with a straw, and a heartbeat as the drink: Slurp drinks your Garmin data. It follows the vector style of the MegaVibe
 design system (`docs/artwork.md` there): a rounded tile, the MegaVibe gradient and lime.
 
 | File | Use |

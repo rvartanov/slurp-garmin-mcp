@@ -54,21 +54,13 @@ activity's recorded active sets.
 }
 ```
 
-## Intentionally Skipped Endpoints
+## Large answers
 
-Some endpoints are not implemented due to performance or complexity considerations:
+`get_activity` gives a summary. The full details with GPS track and chart data
+(`get_activity_data` with `details`) can be hundreds of kilobytes; ask for them
+only when needed.
 
-**High Data Volume:**
-- `get_activity_details()` - Returns large GPS tracks and chart data (50KB-500KB). Use `get_activity()` for summaries instead.
+## Deleting things
 
-**Specialized Workout Formats:**
-- `upload_running_workout()`, `upload_cycling_workout()`, `upload_swimming_workout()` - Sport-specific workout uploads. Use `upload_workout()` for general workouts.
-
-**Maintenance & Destructive Operations:**
-- `delete_blood_pressure()` - Destructive operations require careful consideration.
-- `delete_activity()` is implemented with a confirmation gate: call once to
-  preview, then again with `confirm=true` to delete. Deletions are logged to
-  stderr. There is no undo.
-- Internal/Auth methods: `login()`, `resume_login()`, `connectapi()`, `download()` - Handled automatically by the library.
-
-If you need any of these endpoints, please [open an issue](https://github.com/rvartanov/slurp-garmin-mcp/issues).
+Tools that delete ask for confirmation first: the first call shows what would
+go, a second call with `confirm=true` deletes it. There is no undo.
