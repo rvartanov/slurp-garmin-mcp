@@ -9,5 +9,5 @@ python3 "$SCRIPT_DIR/generate_dxt_tools.py"
 
 rm -f "$OUTPUT"
 cd "$REPO_ROOT/dxt"
-zip "$OUTPUT" manifest.json
+zip "$OUTPUT" manifest.json icon.png
 echo "Built: $OUTPUT ($(du -h "$OUTPUT" | cut -f1))"

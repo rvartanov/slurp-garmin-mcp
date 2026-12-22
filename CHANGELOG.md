@@ -17,6 +17,8 @@ All notable changes to Slurp garmin-mcp. The format follows
 - Admin pages, off by default (`GARMIN_MCP_ADMIN_LISTEN`), on an address of
   their own: Garmin status, connections and their rights, invitations, the log,
   and signing in to Garmin again without a restart. See `docs/admin.md`.
+- An own mark and icon set in `brand/`, shown by the desktop extension, the
+  README, the sign-in pages and the admin pages.
 - `get_calendar_events` returns `event_id`, Garmin's id for the calendar
   event, in preparation for tools that change and delete events.
 - `GARMIN_MCP_ALLOWED_HOSTS` and `GARMIN_MCP_ALLOWED_ORIGINS`: host names and

@@ -56,3 +56,17 @@ legend {
 }
 .slurp-facts dt { color: var(--secondary); font-size: var(--type-small); }
 .slurp-facts dd { margin: 0; overflow-wrap: anywhere; }
+.slurp-brand { margin: 0 0 var(--space-5); }
+.slurp-footer {
+  max-width: var(--task-width);
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+.slurp-footer a {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--control);
+  color: inherit;
+}

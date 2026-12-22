@@ -41,6 +41,7 @@ TEXT = {
         "error_throttled": "Too many failed attempts. Wait ten minutes and try again.",
         "gone_title": "This sign-in has ended",
         "gone": "Go back to your app and connect again.",
+        "part_of": "Part of MegaVibe",
     },
     "nl": {
         "title": "Slurp koppelen aan {client}",
@@ -75,10 +76,36 @@ TEXT = {
         "error_throttled": "Te veel mislukte pogingen. Wacht tien minuten en probeer het opnieuw.",
         "gone_title": "Deze aanmelding is afgelopen",
         "gone": "Ga terug naar je app en koppel opnieuw.",
+        "part_of": "Onderdeel van MegaVibe",
     },
 }
 
-ASSETS = {"tokens.css": "ds/tokens.css", "base.css": "ds/base.css", "app.css": "app.css"}
+ASSETS = {
+    "tokens.css": "ds/tokens.css",
+    "base.css": "ds/base.css",
+    "app.css": "app.css",
+    # Copies of brand/icons/ (see brand/README.md) and the MegaVibe mark.
+    **{
+        name: f"icons/{name}"
+        for name in (
+            "favicon-16.png",
+            "favicon-32.png",
+            "apple-touch-icon.png",
+            "icon-192.png",
+            "icon-512.png",
+            "icon-maskable-512.png",
+            "icon.svg",
+            "manifest.webmanifest",
+            "megavibe.svg",
+        )
+    },
+}
+MEDIA_TYPES = {
+    "css": "text/css",
+    "png": "image/png",
+    "svg": "image/svg+xml",
+    "webmanifest": "application/manifest+json",
+}
 
 
 def language(request: Request) -> str:
@@ -97,7 +124,7 @@ def asset(name: str) -> Response:
     body = files("garmin_mcp.access").joinpath("web", path).read_bytes()
     return Response(
         body,
-        media_type="text/css",
+        media_type=MEDIA_TYPES[name.rpartition(".")[2]],
         headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff"},
     )
 
@@ -114,20 +141,30 @@ def page(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>{escape(title)}</title>
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/assets/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="manifest" href="/assets/manifest.webmanifest">
+<meta name="theme-color" content="#05070f">
 <link rel="stylesheet" href="/assets/tokens.css">
 <link rel="stylesheet" href="/assets/base.css">
 <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
 <main class="ds-main slurp-main" id="main">
+<p class="ds-brand slurp-brand"><img src="/assets/icon.svg" alt="" width="40" height="40">Slurp</p>
 {body}
 </main>
+<footer class="slurp-footer ds-muted">
+<a href="https://megavibe.nl/"><img src="/assets/megavibe.svg" alt="" width="20" height="20">{TEXT[lang]["part_of"]}</a>
+</footer>
 </body>
 </html>
 """
     headers = {
         "Content-Security-Policy": (
-            "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; "
+            "default-src 'none'; style-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; "
             f"frame-ancestors 'none'; form-action 'self' {form_action}".rstrip()
         ),
         "X-Content-Type-Options": "nosniff",

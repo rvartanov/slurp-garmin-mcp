@@ -15,6 +15,7 @@
   },
   "homepage": "https://github.com/rvartanov/slurp-garmin-mcp",
   "license": "MIT",
+  "icon": "icon.png",
   "keywords": [
     "garmin",
     "fitness",
