@@ -1029,7 +1029,13 @@ def main():
         @fastmcp.custom_route("/health", methods=["GET"])
         async def health(_request: "Request") -> "JSONResponse":
             status_code, body = _health(pending_client)
-            return JSONResponse(body, status_code=status_code)
+            # The page that a check of the public site reads, so it carries the
+            # policy too: an answer without content of its own allows nothing.
+            headers = {
+                "Cache-Control": "no-store",
+                "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+            }
+            return JSONResponse(body, status_code=status_code, headers=headers)
 
         # Optional shared secret (#339). Without it the endpoint is open, which
         # is fine on loopback and dangerous anywhere else.
