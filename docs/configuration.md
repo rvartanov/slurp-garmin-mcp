@@ -36,6 +36,9 @@ With an HTTP transport:
 - **`GET /healthz`** answers `ok` as soon as the server is up: a liveness probe.
 - **`GET /readyz`** answers `200 {"status": "ready"}` once the Garmin login
   succeeded, and `503` with `pending` or `failed` otherwise: a readiness probe.
+- **`GET /health`** says the same for monitoring, in the shape of
+  `application/health+json`: `status` is `pass`, `warn` (login still running) or
+  `fail` (`503`), and `checks` names the part `garmin-login`.
 
 ## HTTP authentication
 
@@ -55,8 +58,8 @@ Details and advice are in [security.md](security.md).
 | `GARMIN_MCP_ADMIN_URL` | The origin you open the admin pages at, such as `https://garmin-admin.example.com`. Needed unless they listen on loopback only and you open them there. |
 | `GARMIN_MCP_OPEN_SIGN_IN` | `true` lets anyone with a Garmin account sign in without an invitation. Off by default. |
 
-Both can be set together; a request must then pass both. `/healthz` and
-`/readyz` never need either. Generate a value with `openssl rand -hex 32`.
+Both can be set together; a request must then pass both. `/health`,
+`/healthz` and `/readyz` never need either. Generate a value with `openssl rand -hex 32`.
 After 10 wrong attempts in 10 minutes from one address, further wrong attempts
 get `429` ([security.md](security.md#failed-sign-ins)).
 

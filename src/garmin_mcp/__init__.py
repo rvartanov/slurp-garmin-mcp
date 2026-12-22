@@ -472,6 +472,21 @@ def _readiness(pending_client) -> tuple[int, dict]:
     return (200 if state == "ready" else 503), {"status": state}
 
 
+_HEALTH_OF_LOGIN = {"ready": "pass", "pending": "warn", "failed": "fail"}
+
+
+def _health(pending_client) -> tuple[int, dict]:
+    """(HTTP status, JSON body) for ``GET /health``: ``/readyz`` in the shape of
+    ``application/health+json``, for monitoring.
+
+    Anybody can read it, so it holds only a status and a part name. A login
+    that is still running is a warning, not an outage.
+    """
+    status = _HEALTH_OF_LOGIN[pending_client.login_state()]
+    body = {"status": status, "checks": {"garmin-login": [{"status": status}]}}
+    return (503 if status == "fail" else 200), body
+
+
 def _parse_transport_config() -> tuple[str, str, int]:
     """Read and validate HTTP transport env vars. Raises ValueError on bad input."""
     transport = os.getenv("GARMIN_MCP_TRANSPORT", "stdio").strip().lower()
@@ -1010,6 +1025,12 @@ def main():
             status_code, body = _readiness(pending_client)
             return JSONResponse(body, status_code=status_code)
 
+        # Monitoring: the same, by part and in a standard shape.
+        @fastmcp.custom_route("/health", methods=["GET"])
+        async def health(_request: "Request") -> "JSONResponse":
+            status_code, body = _health(pending_client)
+            return JSONResponse(body, status_code=status_code)
+
         # Optional shared secret (#339). Without it the endpoint is open, which
         # is fine on loopback and dangerous anywhere else.
         try:
@@ -1045,7 +1066,7 @@ def main():
             http_auth.install_http_bearer_auth(fastmcp, http_token)
             print(
                 "HTTP requests must send 'Authorization: Bearer <GARMIN_MCP_HTTP_TOKEN>'; "
-                "/healthz and /readyz stay open.",
+                "/health, /healthz and /readyz stay open.",
                 file=sys.stderr,
             )
         if url_secret and access is None:
@@ -1053,7 +1074,7 @@ def main():
             http_auth.install_url_secret(fastmcp, url_secret)
             print(
                 "MCP endpoints are served under /<secret>/ only (GARMIN_MCP_URL_SECRET); "
-                "every other path is a 404, except /healthz and /readyz.",
+                "every other path is a 404, except /health, /healthz and /readyz.",
                 file=sys.stderr,
             )
         if transport_security is not None:

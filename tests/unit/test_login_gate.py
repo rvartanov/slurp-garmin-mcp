@@ -165,7 +165,11 @@ class TestPendingGarminClient:
         assert proxy.get_steps_data() == [1, 2, 3]
 
 
-from garmin_mcp import _readiness
+from garmin_mcp import _health, _readiness
+
+
+def _answer(code, status):
+    return code, {"status": status, "checks": {"garmin-login": [{"status": status}]}}
 
 
 class TestLoginState:
@@ -177,6 +181,7 @@ class TestLoginState:
 
         assert pending.login_state() == "pending"
         assert _readiness(pending) == (503, {"status": "pending"})
+        assert _health(pending) == _answer(200, "warn")
 
         release.set()
 
@@ -186,6 +191,7 @@ class TestLoginState:
 
         assert pending.login_state() == "ready"
         assert _readiness(pending) == (200, {"status": "ready"})
+        assert _health(pending) == _answer(200, "pass")
 
     def test_failed_when_login_returns_none(self):
         pending = _PendingGarminClient(timeout=5).start(lambda: None)
@@ -193,6 +199,7 @@ class TestLoginState:
 
         assert pending.login_state() == "failed"
         assert _readiness(pending) == (503, {"status": "failed"})
+        assert _health(pending) == _answer(503, "fail")
 
     def test_failed_when_login_raises(self):
         def failing_login():
