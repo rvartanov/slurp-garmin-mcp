@@ -6,11 +6,6 @@ import secrets
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import anyio
-from garminconnect import (
-    Garmin,
-    GarminConnectAuthenticationError,
-    GarminConnectTooManyRequestsError,
-)
 from mcp.server.auth.provider import construct_redirect_uri
 from mcp.server.auth.routes import cors_middleware, create_auth_routes
 from mcp.server.auth.settings import ClientRegistrationOptions, RevocationOptions
@@ -20,7 +15,7 @@ from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
 from garmin_mcp import http_auth
-from garmin_mcp.access import gate, pages
+from garmin_mcp.access import garmin_login, gate, pages
 from garmin_mcp.access.accounts import People
 from garmin_mcp.access.provider import SCOPES, PendingSignIn, Provider
 from garmin_mcp.access.settings import AccessSettings
@@ -30,6 +25,16 @@ MAX_FORM_BYTES = 16 * 1024
 MAX_CODE_TRIES = 5
 # Garmin sign-ins at the same time; each takes a thread for up to a minute.
 GARMIN_LOGINS = 4
+
+
+async def read_form(request: Request) -> dict[str, str] | None:
+    """The fields of a small form, or None when it is too large."""
+    body = b""
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_FORM_BYTES:
+            return None
+    return dict(parse_qsl(body.decode("utf-8", "replace"), keep_blank_values=True))
 
 
 class RequestCounter(http_auth.FailedAuthLimiter):
@@ -212,7 +217,7 @@ class SignInWeb:
             or not hmac.compare_digest(_hash(cookie), pending.browser)
         ):
             return self._gone(request)
-        form = await self._form(request)
+        form = await read_form(request)
         if form is None:
             return Response(status_code=413)
         if pending.busy:
@@ -273,15 +278,6 @@ class SignInWeb:
     def _gone(self, request: Request) -> Response:
         return pages.gone(request, self._settings.secure)
 
-    @staticmethod
-    async def _form(request: Request) -> dict[str, str] | None:
-        body = b""
-        async for chunk in request.stream():
-            body += chunk
-            if len(body) > MAX_FORM_BYTES:
-                return None
-        return dict(parse_qsl(body.decode("utf-8", "replace"), keep_blank_values=True))
-
     async def _check_sign_in(self, request: Request, pending: PendingSignIn, form: dict):
         code = form.get("invitation", "").strip()
         email = form.get("email", "").strip()[:254]
@@ -325,27 +321,17 @@ class SignInWeb:
         pending.email = email
         pending.invitation_id = invitation["id"] if invitation else None
         pending.wants_write = wants_write
-        garmin = Garmin(email=email, password=password, is_cn=self._is_cn, return_on_mfa=True)
-
-        def log_in():
-            # On the client directly: Garmin.login() without a token store
-            # falls back to $GARMINTOKENS, the server's own account.
-            status, state = garmin.client.login(email, password, return_on_mfa=True)
-            garmin.password = None
-            if status != "needs_mfa":
-                garmin._load_profile_and_settings()
-            return status, state
-
         try:
-            status, state = await anyio.to_thread.run_sync(log_in, limiter=self._logins)
-        except GarminConnectAuthenticationError:
-            return refuse("error_login")
-        except GarminConnectTooManyRequestsError:
-            return refuse("error_busy", 503, against=None)
+            garmin, state = await anyio.to_thread.run_sync(
+                garmin_login.start, email, password, self._is_cn, limiter=self._logins
+            )
         except Exception as exc:  # noqa: BLE001 - any library or network error
+            error = garmin_login.error_key(exc)
+            if error == "error_login":
+                return refuse(error)
             self._store.log("garmin_error", type(exc).__name__)
-            return refuse("error_garmin", 502, against=None)
-        if status == "needs_mfa":
+            return refuse(error, 503 if error == "error_busy" else 502, against=None)
+        if state is not None:
             pending.garmin, pending.mfa_state, pending.mfa_tries = garmin, state, 0
             return self._show(request, pending)
         return await self._admit(request, pending, garmin)
@@ -357,27 +343,27 @@ class SignInWeb:
             return self._show(request, pending, "error_code", 400)
         try:
             await anyio.to_thread.run_sync(
-                lambda: garmin.resume_login(pending.mfa_state, code), limiter=self._logins
+                garmin_login.finish, garmin, pending.mfa_state, code, limiter=self._logins
             )
-        except GarminConnectAuthenticationError:
-            pending.mfa_tries += 1
-            self._limiter.failed(request.scope, self._store.email_key(pending.email))
-            self._store.log("refused", "code")
-            if pending.mfa_tries >= MAX_CODE_TRIES:
-                self._provider.drop(pending)
-                return self._gone(request)
-            return self._show(request, pending, "error_code", 400)
-        except GarminConnectTooManyRequestsError:
-            self._limiter.failed(request.scope, None)
-            return self._show(request, pending, "error_busy", 503)
         except Exception as exc:  # noqa: BLE001
-            self._store.log("garmin_error", type(exc).__name__)
+            error = garmin_login.error_key(exc)
+            if error == "error_login":
+                pending.mfa_tries += 1
+                self._limiter.failed(request.scope, self._store.email_key(pending.email))
+                self._store.log("refused", "code")
+                if pending.mfa_tries >= MAX_CODE_TRIES:
+                    self._provider.drop(pending)
+                    return self._gone(request)
+                return self._show(request, pending, "error_code", 400)
             self._limiter.failed(request.scope, None)
+            self._store.log("garmin_error", type(exc).__name__)
+            if error == "error_busy":
+                return self._show(request, pending, error, 503)
             pending.garmin = pending.mfa_state = None
-            return self._show(request, pending, "error_garmin", 502)
+            return self._show(request, pending, error, 502)
         return await self._admit(request, pending, garmin)
 
-    async def _admit(self, request: Request, pending: PendingSignIn, garmin: Garmin) -> Response:
+    async def _admit(self, request: Request, pending: PendingSignIn, garmin) -> Response:
         """Garmin confirmed the account; is its owner welcome here?"""
 
         def profile_id() -> str:
@@ -388,11 +374,6 @@ class SignInWeb:
             return str(value)
 
         pending.garmin = pending.mfa_state = None
-        if not garmin.client.di_token:
-            # Garmin gave a short web session only; it cannot be kept.
-            self._limiter.failed(request.scope, None)
-            self._store.log("garmin_error", "no lasting session")
-            return self._show(request, pending, "error_garmin", 502)
         try:
             profile = await anyio.to_thread.run_sync(profile_id, limiter=self._logins)
         except Exception as exc:  # noqa: BLE001

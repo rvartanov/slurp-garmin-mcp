@@ -3,10 +3,13 @@
 import re
 from importlib.resources import files
 
-from garmin_mcp.access.pages import TEXT
+import pytest
+
+from garmin_mcp.access import admin_pages, pages
 
 
-def test_both_languages_have_the_same_texts():
+@pytest.mark.parametrize("TEXT", [pages.TEXT, admin_pages.TEXT, admin_pages.DETAILS])
+def test_both_languages_have_the_same_texts(TEXT):
     assert TEXT["en"].keys() == TEXT["nl"].keys()
     for key, english in TEXT["en"].items():
         assert re.findall(r"{\w+}", english) and set(re.findall(r"{\w+}", english)) == set(

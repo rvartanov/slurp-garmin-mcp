@@ -38,3 +38,21 @@ legend {
   gap: var(--space-3);
 }
 .slurp-form p, .slurp-form .ds-field { margin: 0; }
+.slurp-header { justify-content: space-between; }
+.slurp-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+.slurp-status h2 { margin: 0; font-size: var(--type-body); }
+.slurp-facts { margin: var(--space-3) 0; }
+.slurp-facts > div {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--subtle);
+}
+.slurp-facts dt { color: var(--secondary); font-size: var(--type-small); }
+.slurp-facts dd { margin: 0; overflow-wrap: anywhere; }

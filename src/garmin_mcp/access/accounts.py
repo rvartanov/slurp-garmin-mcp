@@ -6,13 +6,21 @@ the call to that person's own Garmin client. Without a person there is no
 client: a request that lost its grant fails instead of using somebody's data.
 """
 
+import sys
 import threading
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from contextvars import ContextVar
+from dataclasses import dataclass
 
-from garminconnect import Garmin, GarminConnectAuthenticationError
+from garminconnect import (
+    Garmin,
+    GarminConnectAuthenticationError,
+    GarminConnectConnectionError,
+    GarminConnectTooManyRequestsError,
+)
 
+from garmin_mcp import token_utils
 from garmin_mcp.access.store import SERVER_PERSON, Grant, Store
 
 # Key in the ASGI scope; only the gate writes it.
@@ -50,6 +58,49 @@ def save_on_refresh(garmin: Garmin, save) -> None:
     garmin.client._tokenstore_path = "encrypted"
 
 
+# What says something about Garmin, unlike a wrong date in a tool call.
+GARMIN_ERRORS = (
+    GarminConnectAuthenticationError,
+    GarminConnectConnectionError,
+    GarminConnectTooManyRequestsError,
+)
+
+
+@dataclass
+class Health:
+    """How the calls to Garmin for one person went since the server started."""
+
+    last_success: float | None = None
+    last_error: float | None = None
+    error: str = ""
+
+
+class _Watched:
+    """Notes for each call of a Garmin client whether it worked."""
+
+    def __init__(self, target, health: Health):
+        self._target = target
+        self._health = health
+
+    def __getattr__(self, name):
+        value = getattr(self._target, name)
+        if name == "client":
+            return _Watched(value, self._health)
+        if not callable(value):
+            return value
+
+        def call(*args, **kwargs):
+            try:
+                result = value(*args, **kwargs)
+            except GARMIN_ERRORS as exc:
+                self._health.last_error, self._health.error = time.time(), type(exc).__name__
+                raise
+            self._health.last_success = time.time()
+            return result
+
+        return call
+
+
 class People:
     """The Garmin clients of the people who signed in, made on first use."""
 
@@ -61,6 +112,7 @@ class People:
         self._make_pending = make_pending
         self._is_cn = is_cn
         self._lock = threading.Lock()
+        self._health: defaultdict[str, Health] = defaultdict(Health)
         # Apart from _lock: a slow write must not hold up everyone's calls.
         self._saving = threading.Lock()
         self._clients = {SERVER_PERSON: (server_client, 0.0)}
@@ -83,6 +135,35 @@ class People:
             client.start(lambda: self._login(person_id))
             self._clients[person_id] = (client, time.monotonic())
             return client
+
+    def health(self, person_id: str) -> Health:
+        return self._health[person_id]
+
+    def login_state(self, person_id: str) -> str:
+        """"pending", "ready", "failed", or "idle" when not used yet."""
+        known = self._clients.get(person_id)
+        return known[0].login_state() if known else "idle"
+
+    def renew_server_account(self, garmin: Garmin) -> None:
+        """Use a new sign-in for the server's own account, without a restart."""
+        path = token_utils.get_token_path()
+        pending = self._clients[SERVER_PERSON][0]
+        with self._saving:
+            go_on = pending.retire()
+            try:
+                garmin.client.dump(path)
+                token_utils.secure_token_dir(path)
+            except BaseException:
+                go_on()
+                raise
+            garmin.client._tokenstore_path = path
+            copy = token_utils.requested_token_base64_path()
+            if copy:
+                try:
+                    token_utils.write_token_base64(path, copy)
+                except OSError as exc:
+                    print(f"Could not write the base64 copy of the tokens: {exc}", file=sys.stderr)
+        pending.replace(garmin)
 
     def signed_in(self, person_id: str, session: str) -> None:
         """Save a new Garmin session; the next call uses it."""
@@ -136,7 +217,10 @@ class PersonClient:
         grant = _current.get()
         if grant is None:
             raise PermissionError("No Garmin account belongs to this request.")
-        return getattr(self._people.client(grant.person_id), name)
+        person_id = grant.person_id
+        return getattr(
+            _Watched(self._people.client(person_id), self._people.health(person_id)), name
+        )
 
 
 def grant_of_request(request) -> Grant | None:

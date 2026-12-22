@@ -80,6 +80,7 @@ steps are in [docs/deployment.md](docs/deployment.md).
 | [Configuration](docs/configuration.md) | every environment variable; tool profiles and allow/deny lists |
 | [Security](docs/security.md) | tokens, bearer token, URL secret, hardening |
 | [OAuth sign-in](docs/oauth.md) | connect by address alone, invitations, rights per app |
+| [Admin pages](docs/admin.md) | status, connections, Garmin sign-in in the browser |
 | [Tools](docs/tools.md) | all tools, generated from the code |
 | [Workout tools](docs/workouts.md) | the workout builders and the raw workout format |
 | [Tool notes](docs/tool-notes.md) | gear, file downloads, strength sets, skipped endpoints |

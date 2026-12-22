@@ -7,7 +7,7 @@ import pytest
 
 import garmin_mcp
 from garmin_mcp import local_files
-from garmin_mcp.access import accounts, cli, web_routes
+from garmin_mcp.access import accounts, cli, garmin_login
 from garmin_mcp.access.store import REFRESH_TOKEN_SECONDS, Grant, Store
 from tests.unit.access.conftest import KEY, URL, FakeGarmin
 
@@ -209,7 +209,7 @@ def test_sign_in_uses_library_methods_that_exist():
     for name in ("login", "dump", "dumps", "connectapi"):
         assert callable(getattr(real.client, name)), name
     assert hasattr(real.client, "_tokenstore_path")
-    assert web_routes.Garmin is Garmin and garmin_mcp is not None
+    assert garmin_login.Garmin is Garmin and garmin_mcp is not None
 
 
 def test_library_saves_a_refreshed_token_through_our_store(tmp_path):

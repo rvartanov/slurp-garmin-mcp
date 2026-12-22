@@ -27,7 +27,8 @@ commit tokens, the environment file or secret files to a repository.
 
 Only the MCP endpoint, `/healthz` and `/readyz` need to be reachable; with
 [OAuth](oauth.md) also `/.well-known/`, `/authorize`, `/token`, `/register`,
-`/revoke`, `/signin/` and `/assets/`. There is no admin interface.
+`/revoke`, `/signin/` and `/assets/`. The
+[admin pages](admin.md) have an address of their own; keep it internal.
 
 ## Never serve HTTP beyond loopback without authentication
 
