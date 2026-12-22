@@ -65,6 +65,8 @@ detail.
 - No secrets, tokens or personal data, also not in fixtures: replace names,
   ids, coordinates and device serial numbers with made-up values. Examples use
   neutral names, not those of real people or machines.
+  CI checks the added lines (`tools/check_names.py`) and warns when the source changes
+  without the docs; when there is nothing to update, use the label `no-docs`.
 
 ## Upstream
 
