@@ -25,11 +25,11 @@ def _as_snapshot_list(payload: Any) -> List[Dict[str, Any]]:
 
 
 def _recovery_state(remaining_hours: Optional[float], phrase: Any) -> str:
-    """Map remaining hours / Garmin change phrase to a coarse state."""
-    if remaining_hours == 0:
-        return "recovered"
+    """Derive the recovery state from the remaining hours, falling back to the change phrase."""
     if remaining_hours is None:
         return "recovered" if phrase == "REACHED_ZERO" else "unknown"
+    if remaining_hours <= 0:
+        return "recovered"
     if remaining_hours <= 6:
         return "nearly_recovered"
     if remaining_hours <= 24:
@@ -37,20 +37,14 @@ def _recovery_state(remaining_hours: Optional[float], phrase: Any) -> str:
     return "not_recovered"
 
 
-def _hours_from_recovery_minutes(
-    minutes: Any, phrase: Any = None, context: Any = None,
-) -> Optional[float]:
+def _hours_from_recovery_minutes(minutes: Any, phrase: Any = None) -> Optional[float]:
     """Convert Garmin recovery minutes to hours.
 
-    When ``recoveryTimeChangePhrase`` is ``REACHED_ZERO``, Garmin keeps the last
-    assigned minute value even though the clock has drained to zero. After an
-    exercise reset the phrase can instead be stale while the minutes reflect a
-    new assignment, so prefer valid minutes for that context.
+    ``recoveryTime`` is the live countdown; ``recoveryTimeChangePhrase`` can be
+    stale after a workout, so it is only a fallback when no value is present.
     """
-    if phrase == "REACHED_ZERO" and context != "AFTER_POST_EXERCISE_RESET":
-        return 0.0
     if isinstance(minutes, bool) or not isinstance(minutes, (int, float)):
-        return None
+        return 0.0 if phrase == "REACHED_ZERO" else None
     if minutes < 0:
         return None
     return round(float(minutes) / 60.0, 1)
@@ -66,9 +60,7 @@ def _recovery_from_readiness(payload: Any, source: str) -> Optional[Dict[str, An
         key=lambda item: str(item.get("timestampLocal") or item.get("timestamp") or ""),
     )
     phrase = latest.get("recoveryTimeChangePhrase")
-    hours = _hours_from_recovery_minutes(
-        latest.get("recoveryTime"), phrase, latest.get("inputContext")
-    )
+    hours = _hours_from_recovery_minutes(latest.get("recoveryTime"), phrase)
     if hours is None:
         return None
     score = latest.get("score")
@@ -113,7 +105,7 @@ def _curate_training_readiness(r: Dict[str, Any]) -> Dict[str, Any]:
         "sleep_factor_feedback": r.get('sleepScoreFactorFeedback'),
 
         "recovery_time_hours": _hours_from_recovery_minutes(
-            r.get('recoveryTime'), r.get('recoveryTimeChangePhrase'), r.get('inputContext')
+            r.get('recoveryTime'), r.get('recoveryTimeChangePhrase')
         ),
         "recovery_factor_percent": r.get('recoveryTimeFactorPercent'),
         "recovery_factor_feedback": r.get('recoveryTimeFactorFeedback'),
@@ -1222,7 +1214,17 @@ def register_tools(app):
             # Calculate average from time-series if available
             hr_values = hr_data.get('heartRateValues', [])
             if hr_values:
-                valid_values = [v[1] for v in hr_values if v[1] and v[1] > 0]
+                valid_values = [
+                    sample[1]
+                    for sample in hr_values
+                    if (
+                        isinstance(sample, (list, tuple))
+                        and len(sample) > 1
+                        and isinstance(sample[1], (int, float))
+                        and not isinstance(sample[1], bool)
+                        and sample[1] > 0
+                    )
+                ]
                 if valid_values:
                     summary["avg_heart_rate_bpm"] = round(sum(valid_values) / len(valid_values), 1)
                     summary["data_points_count"] = len(valid_values)

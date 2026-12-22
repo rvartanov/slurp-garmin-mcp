@@ -121,8 +121,23 @@ All notable changes to Slurp garmin-mcp. The format follows
   creates a GitHub release with that version's changelog section
   (upstream #337, #136).
 
+- New tools from upstream: `get_activity_resampled_stream` (a FIT activity in
+  bins of 5, 30 or 60 seconds, aware of pauses), `preview_cycling_workout`
+  (builds a cycling workout without contacting Garmin), `create_swim_workout`
+  (pool workouts with a CSS pace) and `validate_workout_structure` (checks a
+  stored workout and adds up its steps).
+- From upstream: `get_activity_fit_messages` can report sensor health, stride
+  and named Garmin fields; `get_nutrition_summary_between_dates` returns each
+  day's goals; scheduling a workout returns `scheduled_workout_id` when Garmin
+  gives one.
+
 ### Changed
 
+- `get_vo2max_trend` takes `sport` (`auto`, `running`, `cycling` or `both`).
+  `auto` now returns running whenever the range holds a running value; it used
+  to return the sport with the most values (upstream #487).
+- `get_training_load_trend` leaves out days without a new record from the
+  device instead of repeating the day before (upstream #517).
 - Dependencies updated: garminconnect 0.3.22, requests 2.34.2, python-dotenv
   1.2.4 and the locked transitive packages. The MCP SDK stays on v1.
 - garminconnect 0.3.2 → 0.3.20. Fixes Garmin Connect China login (upstream
@@ -132,6 +147,14 @@ All notable changes to Slurp garmin-mcp. The format follows
 
 ### Fixed
 
+- Merged upstream up to #526. Averages of climbs, grade, temperature and heart
+  rate drift count recorded time instead of samples; W/kg uses the weigh-in of
+  the ride's local date; energy balance skips incomplete days; a course detail
+  of zero stays zero; run workouts leave out a warm-up or cool-down of zero
+  minutes; a repeat group without an end condition gets one; a network outage
+  is no longer reported as rejected tokens.
+- Recovery time follows Garmin's minutes whenever there are any, also when the
+  accompanying phrase still says it reached zero (upstream #522).
 - The upstream watch reports new upstream commits in this repository again. It
   addressed the original project instead, was refused there and failed.
 - `create_gear` works: it now sends the payload of the Garmin Connect web
