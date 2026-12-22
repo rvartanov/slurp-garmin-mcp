@@ -132,6 +132,8 @@ All notable changes to Slurp garmin-mcp. The format follows
 
 ### Fixed
 
+- The upstream watch reports new upstream commits in this repository again. It
+  addressed the original project instead, was refused there and failed.
 - `create_gear` works: it now sends the payload of the Garmin Connect web
   form (`null` for empty notes, model and activity types). garminconnect
   0.3.20 sends `[]` and `""` there and Garmin answered HTTP 400. `model` is
