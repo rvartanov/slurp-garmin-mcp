@@ -9,8 +9,9 @@ All notable changes to Slurp garmin-mcp. The format follows
 ### Added
 
 - `GET /health` for monitoring: a status (`pass`, `warn` or `fail`) and the part
-  `garmin-login`, in the shape of `application/health+json`. `/healthz` and
-  `/readyz` are unchanged.
+  `garmin-login`, in the shape of `application/health+json`. It sends a
+  `Content-Security-Policy` that allows nothing. `/healthz` and `/readyz` are
+  unchanged.
 - OAuth sign-in, off by default (`GARMIN_MCP_PUBLIC_URL`): a client connects by
   address alone, the user signs in to Garmin on the server's own page and picks
   read only or read and write. New people need a one-time invitation. Personal

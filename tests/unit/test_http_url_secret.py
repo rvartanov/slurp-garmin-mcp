@@ -68,6 +68,8 @@ def test_mcp_is_only_reachable_under_the_secret_path(http_env):
         probe = client.get("/healthz")
         ready = client.get("/readyz")
         health = client.get("/health")
+        policy = health.headers["content-security-policy"]
+        assert policy == "default-src 'none'; frame-ancestors 'none'"
         hidden_probe = client.get(f"/{SECRET}/healthz")
 
     for response in (bare, wrong, prefix_only, root):
