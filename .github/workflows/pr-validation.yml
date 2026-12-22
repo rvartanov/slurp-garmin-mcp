@@ -59,11 +59,14 @@ jobs:
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
     - name: Test package installation
+      timeout-minutes: 5
       run: |
         uv python install 3.13
         uv sync
         uv run garmin-mcp --help
         uv run garmin-mcp --version
+        uv run python -c "from importlib.metadata import distribution; scripts = {entry.name: entry for entry in distribution('slurp-garmin-mcp').entry_points}; assert all(callable(scripts[name].load()) for name in ('garmin-mcp', 'garmin-mcp-auth'))"
+        uv run garmin-mcp-auth --help
 
   pr-info:
     runs-on: ubuntu-latest

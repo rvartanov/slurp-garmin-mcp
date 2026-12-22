@@ -49,6 +49,8 @@ The version is pinned in [pyproject.toml](pyproject.toml).
 
 ### Important Note
 
+Read the installed version in `.venv/lib/python*/site-packages/garminconnect/` first: upstream examples can describe another version.
+
 Not all Garmin Connect API endpoints have corresponding methods in python-garminconnect. Before implementing a new tool:
 1. Check [example.py](https://github.com/cyberjunky/python-garminconnect/blob/master/example.py)
 2. Check [demo.py](https://github.com/cyberjunky/python-garminconnect/blob/master/demo.py)

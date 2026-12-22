@@ -35,6 +35,7 @@ ADDITIVE_TOOLS = frozenset(
         "create_run_interval_workout",
         "create_run_workout",
         "create_strength_workout",
+        "create_swim_workout",
         "create_walk_run_workout",
         "create_z2_walk_workout",
         "log_custom_food",
@@ -136,10 +137,9 @@ IDEMPOTENT_TOOLS = frozenset(
 )
 
 
-# This is the only registered tool whose effect is strictly local. All other
-# tools either read from or write to Garmin Connect (including tools that also
-# write a local download file), so they cross an external-world boundary.
-LOCAL_ONLY_TOOLS = frozenset({"set_fit_download_dir"})
+# These tools operate entirely locally; all others cross Garmin's API boundary
+# (including tools that also write a local download file).
+LOCAL_ONLY_TOOLS = frozenset({"set_fit_download_dir", "preview_cycling_workout"})
 
 
 # The explicit read-only set is kept as a complement rather than inferred at
@@ -147,7 +147,9 @@ LOCAL_ONLY_TOOLS = frozenset({"set_fit_download_dir"})
 # registered tool list and fails when upstream adds a tool.
 READ_ONLY_TOOLS = frozenset(
     {
+        "validate_workout_structure",
         "count_activities",
+        "preview_cycling_workout",
         "get_acclimation",
         "get_activities",
         "get_activities_by_date",
@@ -156,6 +158,7 @@ READ_ONLY_TOOLS = frozenset(
         "get_activity_exercise_sets",
         "get_activity_fit_data",
         "get_activity_fit_messages",
+        "get_activity_resampled_stream",
         "get_activity_gear",
         "get_activity_hr_in_timezones",
         "get_activity_power_in_timezones",
