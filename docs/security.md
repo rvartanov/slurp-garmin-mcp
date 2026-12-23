@@ -4,6 +4,8 @@ The server holds the keys to one Garmin account: it can read all health and
 activity data and it can change and delete things. This page covers what to
 protect and how.
 
+[standards.md](standards.md) says which security baseline the project follows and where it differs.
+
 ## What to protect
 
 | What | Where | Why |
@@ -43,6 +45,11 @@ example do this.
 
 Always put TLS in front (reverse proxy or tunnel). Both secrets travel with
 every request and are readable on the wire over plain HTTP.
+
+Traffic that is recorded today can be decrypted later, so let the proxy offer the hybrid
+key exchange `X25519MLKEM768`. Caddy 2.10 or newer does this by default (do not set
+`curves`); nginx does with OpenSSL 3.5 or newer. Towards Garmin the server's own Python
+decides: `python -c "import ssl; print(ssl.OPENSSL_VERSION)"` should show 3.5 or newer.
 
 ## Bearer token or URL secret?
 

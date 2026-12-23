@@ -8,6 +8,9 @@ All notable changes to Slurp garmin-mcp. The format follows
 
 ### Added
 
+- `docs/standards.md` records which shared standards the project follows and
+  where it differs; `docs/security.md` explains quantum-safe key exchange. The
+  sign-in and admin pages carry design system 1.13.1; they look the same.
 - `GET /health` for monitoring: a status (`pass`, `warn` or `fail`) and the part
   `garmin-login`, in the shape of `application/health+json`. It sends a
   `Content-Security-Policy` that allows nothing. `/healthz` and `/readyz` are
