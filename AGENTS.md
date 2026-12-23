@@ -18,6 +18,7 @@ It is a fork of [Taxuspt/garmin_mcp](https://github.com/Taxuspt/garmin_mcp) (rem
 
 ### Rules
 
+- The standards that all projects of the family share apply here too. [docs/standards.md](docs/standards.md) says which version was applied, how, and where this fork differs. A stricter rule on this page wins.
 - The repository is public. No secrets, tokens, real account data or personal paths in code, fixtures, docs, commit messages or pull requests.
 - Names in code, tests, examples and docs are neutral: no people, agents or own machines. Credits, copyright and the repository address stay.
 - Update the documentation in the same pull request as the code. Docs describe what the product does now, for any install.
