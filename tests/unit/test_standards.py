@@ -18,6 +18,7 @@ def test_applied_versions_are_recorded_for_the_check_from_outside():
         "docs/security-baseline.md",
         "docs/notifications.md",
         "templates/AGENTS.md",
+        "templates/CHANGELOG.md",
     ]
 
 
