@@ -27,7 +27,7 @@ classifiers = [
 ]
 dependencies = [
     "python-dotenv==1.2.4",
-    "garminconnect==0.3.22",
+    "garminconnect==0.3.23",
     "requests==2.34.2",
     # mcp 2.x renamed mcp.server.fastmcp -> mcp.server.mcpserver (FastMCP ->
     # MCPServer). Cap until the server is ported to the new API.
