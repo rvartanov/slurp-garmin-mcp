@@ -1,11 +1,11 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
+    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
     "python_full_version >= '3.14' and platform_python_implementation == 'PyPy' and sys_platform == 'win32'",
-    "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform != 'win32'",
     "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy' and sys_platform != 'win32'",
     "python_full_version >= '3.14' and platform_python_implementation == 'PyPy' and sys_platform != 'win32'",
     "python_full_version < '3.14' and sys_platform == 'win32'",
@@ -408,7 +408,7 @@ sdist = { url = "https://files.pythonhosted.org/packages/61/ed/5637fe96c56d55dfa
 
 [[package]]
 name = "garminconnect"
-version = "0.3.22"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "curl-cffi" },
@@ -416,9 +416,9 @@ dependencies = [
     { name = "tzdata", marker = "sys_platform == 'win32'" },
     { name = "ua-generator" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f5/da/d74d3261f002a38eae972a6a41417d6d31f570a07c746ff863b34da5a7ab/garminconnect-0.3.22.tar.gz", hash = "sha256:6c636e69897c276950ce442086470cac142b790dc53171be5e740595ee67bb0d", size = 241123, upload-time = "2026-12-06T12:46:08.568Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/83/aa/07f65f15b6a395ad73151dd9f9c592b96a82fc0288268025270e77d6ad8d/garminconnect-0.3.23.tar.gz", hash = "sha256:a89746a3ad52b9f5623e52dc88cde3e00e3cad34ec781486560ed1b9faf16b3d", size = 261654, upload-time = "2026-12-24T11:10:37.051Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/58/ec/c78525fca501d8920553f73b370ee86a9a51c0261d5921ed983b390497e7/garminconnect-0.3.22-py3-none-any.whl", hash = "sha256:27139088246cf332cd231ebc59325c494ae013feb4af50954140a0491e76c956", size = 234579, upload-time = "2026-12-06T12:46:07.168Z" },
+    { url = "https://files.pythonhosted.org/packages/37/c5/e21508ff368820809c1e7c86f71ffa00df0caf247120e02af9ab87cc82a6/garminconnect-0.3.23-py3-none-any.whl", hash = "sha256:d073480a0c79592c5ba0983df7252eaf2a38323b2f3f899dc7c0d8760bab1705", size = 254169, upload-time = "2026-12-24T11:10:35.705Z" },
 ]
 
 [[package]]
@@ -978,7 +978,7 @@ dev = [
 requires-dist = [
     { name = "cryptography", specifier = ">=46" },
     { name = "fitparse", specifier = ">=1.2.0" },
-    { name = "garminconnect", specifier = "==0.3.22" },
+    { name = "garminconnect", specifier = "==0.3.23" },
     { name = "mcp", specifier = ">=1.28.1,<2" },
     { name = "python-dotenv", specifier = "==1.2.4" },
     { name = "requests", specifier = "==2.34.2" },
